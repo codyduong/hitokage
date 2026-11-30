@@ -32,4 +32,4 @@
 ---@class WrapWorkspaceProps
 ---@field Workspace WorkspaceProps
 
----@alias WrapComponentProps WrapBatteryProps | WrapBoxProps | WrapClockProps | WrapCpuProps | WrapIconProps | WrapLabelProps | WrapMemoryProps | WrapWeatherProps | WrapWorkspaceProps>
+---@alias WrapComponentProps WrapBatteryProps | WrapBoxProps | WrapClockProps | WrapCpuProps | WrapIconProps | WrapLabelProps | WrapMemoryProps | WrapWeatherProps | WrapWorkspaceProps
