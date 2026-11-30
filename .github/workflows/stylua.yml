@@ -21,26 +21,15 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
 
-      - name: Cache StyLua
-        uses: actions/cache@v3
+      # StyLua at the version mise.toml pins, the same one local devs run.
+      - name: Install StyLua with mise
+        uses: jdx/mise-action@v5
         with:
-          path: |
-            stylua
-          key: ${{ runner.os }}-stylua-${{ hashFiles('**/stylua-linux.zip') }}
-          restore-keys: |
-            ${{ runner.os }}-stylua-
-
-      - name: Set up StyLua
-        run: |
-          if [ ! -f "stylua" ]; then
-            curl -L https://github.com/JohnnyMorganz/StyLua/releases/download/v2.0.2/stylua-linux-x86_64.zip -o stylua.zip
-            unzip stylua.zip
-            chmod +x stylua
-          fi
+          install_args: stylua
 
       - name: Check Lua files formatting
         run: |
-          ./stylua --check .
+          stylua --check .
         continue-on-error: false
 
       - name: Report formatting errors (optional)

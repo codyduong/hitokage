@@ -18,36 +18,15 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v3
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v4
+      # Python (with the project .venv) and lua-language-server at the versions mise.toml pins.
+      - name: Install tools with mise
+        uses: jdx/mise-action@v5
         with:
-          python-version: '3.12'
-
-      - name: Cache Python Dependencies
-        uses: actions/cache@v3
-        with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-
+          install_args: python lua-language-server
 
       - name: Install Python Dependencies
         run: |
-          pip install -r requirements.txt
-
-      - name: Cache lua-language-server
-        id: luals_cache
-        uses: actions/cache@v3
-        with:
-          path: ~/.lua-language-server
-          key: ${{ runner.os }}-lua-language-server
-
-      - name: Install lua-language-server
-        if: steps.luals_cache.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p ~/.lua-language-server
-          wget https://github.com/LuaLS/lua-language-server/releases/download/3.11.1/lua-language-server-3.11.1-linux-x64.tar.gz
-          tar -xzf lua-language-server-3.11.1-linux-x64.tar.gz -C ~/.lua-language-server
+          python -m pip install -r requirements.txt
 
       - name: Cache Generated Docs
         id: docs_cache
@@ -59,7 +38,7 @@ jobs:
       - name: Generate Lua Documentation
         if: steps.docs_cache.outputs.cache-hit != 'true'
         run: |
-          ~/.lua-language-server/bin/lua-language-server --doc "hitokage-lua-lib" --doc_out_path "docs"
+          lua-language-server --doc "hitokage-lua-lib" --doc_out_path "docs"
 
       - name: Build MkDocs Site
         run: |

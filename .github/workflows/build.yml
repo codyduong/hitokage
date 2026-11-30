@@ -82,33 +82,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Pinned to the GTK the gtk-rs 0.8 bindings link against (GTK 4.14.4); newer GTK
-      # dropped symbols gdk4-win32 0.8 imports. Bump together with gtk-rs in M3.
-      - name: Set gvsbuild release tag
-        id: gvsbuild-release
-        run: |
-          echo "tag_name=2024.8.0" | Out-File -Append -FilePath "$env:GITHUB_OUTPUT" -Encoding utf8
-        shell: powershell
-
-      - name: Cache GTK installation
-        uses: actions/cache@v4
-        with:
-          path: C:\gtk-build
-          key: ${{ runner.os }}-gtk-${{ steps.gvsbuild-release.outputs.tag_name }}
-
-      - name: Install GTK if not cached
-        if: steps.gvsbuild-release.outputs.tag_name
-        run: |
-          if (Test-Path 'C:\gtk-build') {
-            Write-Host "GTK already installed in cache"
-          } else {
-            # Download and install gvsbuild
-            $download_uri = "https://github.com/wingtk/gvsbuild/releases/download/${{ steps.gvsbuild-release.outputs.tag_name }}/GTK4_Gvsbuild_${{ steps.gvsbuild-release.outputs.tag_name }}_x64.zip"
-            Write-Host $download_uri
-            Invoke-WebRequest -Uri $download_uri -OutFile gtk-build.zip
-            Expand-Archive -Path gtk-build.zip -DestinationPath "C:\gtk-build"
-          }
-        shell: powershell
+      # The same tools local devs get from mise.toml: the Rust toolchain (rust-toolchain.toml)
+      # and GTK 4.14.4, with PATH, PKG_CONFIG_PATH and LIB exported to later steps.
+      - name: Install tools with mise
+        uses: jdx/mise-action@v5
 
       - name: Prep cargo dirs
         run: |
@@ -121,9 +98,6 @@ jobs:
           echo "%USERPROFILE%\.cargo\bin" | Out-File -Append -FilePath $env:GITHUB_PATH -Encoding utf8
           echo "TARGET=${{ matrix.target }}" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
           echo "SKIP_TESTS=" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
-          echo "PKG_CONFIG_PATH=C:\gtk-build\lib\pkgconfig" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
-          echo "C:\gtk-build\bin" | Out-File -Append -FilePath $env:GITHUB_PATH -Encoding utf8
-          echo "Lib=C:\gtk-build\lib" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
           echo 'C:\Program Files (x86)\WiX Toolset v3.14\bin' | Out-File -Append -FilePath $env:GITHUB_PATH
 
       - name: Cache cargo registry, git trees and binaries
@@ -148,24 +122,6 @@ jobs:
           key: ${{ github.base_ref }}-${{ github.head_ref }}-${{ matrix.target }}-cargo-target-dir-${{ steps.cargo-target-cache.outputs.rust_hash }}-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: ${{ github.base_ref }}-${{ matrix.target }}-cargo-target-dir-${{ steps.cargo-target-cache.outputs.rust_hash }}-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Install Rustup using win.rustup.rs
-        run: |
-          # Disable the download progress bar which can cause perf issues
-          $ProgressPreference = "SilentlyContinue"
-          Invoke-WebRequest https://win.rustup.rs/ -OutFile rustup-init.exe
-          .\rustup-init.exe -y --default-host=x86_64-pc-windows-msvc --profile=minimal
-        shell: powershell
-
-      # Installs the toolchain and components pinned in rust-toolchain.toml
-      # (rustup >= 1.28 no longer installs a missing active toolchain on demand).
-      - name: Install the pinned toolchain
-        run: rustup toolchain install
-        shell: bash
-
-      - name: Install the target
-        run: |
-          rustup target install ${{ matrix.target }}
-
       - name: Run Cargo checks
         run: |
           cargo fmt --check
@@ -179,7 +135,7 @@ jobs:
       - name: Copy GTK4 DLLs
         run: |
           New-Item -Path "target\${{ matrix.target }}\release\" -Name "bin" -ItemType "directory" -ErrorAction SilentlyContinue
-          Copy-Item "C:\gtk-build\bin\*.dll" -Destination "target\${{ matrix.target }}\release\bin"
+          Copy-Item "$(mise where http:gtk4)\bin\*.dll" -Destination "target\${{ matrix.target }}\release\bin"
         shell: powershell
 
       - name: Cache WiX Toolset installation

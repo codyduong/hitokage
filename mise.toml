@@ -21,11 +21,13 @@ format = "zip"
 bin_path = "bin"
 
 [env]
+# The `in tools` guards keep `mise env` working where GTK is not installed (e.g. the StyLua and
+# docs CI jobs); reading `.path` of a missing tool is an error.
 _.python.venv = { path = ".venv", create = true, uv_create_args = ["--seed"] }   # --seed: uv venvs lack pip
-PKG_CONFIG_PATH = { value = "{{ tools['http:gtk4'].path }}/lib/pkgconfig", tools = true }
+PKG_CONFIG_PATH = { value = "{% if 'http:gtk4' in tools %}{{ tools['http:gtk4'].path }}/lib/pkgconfig{% endif %}", tools = true }
 # gtk-rs emits no link search path, so the linker finds the GTK import libs through LIB
 # (rustc adds the MSVC library dirs on top of it).
-LIB = { value = "{{ tools['http:gtk4'].path }}/lib", tools = true }
+LIB = { value = "{% if 'http:gtk4' in tools %}{{ tools['http:gtk4'].path }}/lib{% endif %}", tools = true }
 
 [tasks.setup]
 description = "Install the git hooks and the docs dependencies"
