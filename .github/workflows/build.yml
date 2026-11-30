@@ -14,7 +14,7 @@ on:
       - '!examples/**'
       - '!docs/**'
     branches:
-      - "*"
+      - "**"   # "*" does not match "/", so stacked PRs onto branches like m1/mise never built
   push:
     paths:
       - '.github/workflows/build.yml'
