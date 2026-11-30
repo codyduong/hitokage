@@ -4,3 +4,4 @@ checksums.txt
 mise.local.toml
 .venv/
 .claude/worktrees/
+site/
