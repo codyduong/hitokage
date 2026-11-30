@@ -1,3 +1,4 @@
+import glob
 import html
 import os
 import mkdocs_gen_files  # type: ignore
@@ -573,10 +574,15 @@ default_matcher: Callable[[RootItem], bool] = lambda x: x.type == "type"
 create_transformer("Align", default_matcher, "alias", "api/Align")
 create_transformer("Component", default_matcher, "alias", "api/Component")
 create_transformer("ComponentProps", default_matcher, "alias", "api/ComponentProps")
+create_transformer("WrapComponentProps", default_matcher, "alias", "api/WrapComponentProps")
+create_transformer("BarArray", default_matcher, "alias", "api/BarArray")
+create_transformer("MonitorVec", default_matcher, "alias", "api/MonitorVec")
+create_transformer("UnknownAlign", default_matcher, "type", "api/UnknownAlign")
 # create_transformer("BarPosition", default_matcher, "type", "api/BarProps")
 
 create_transformer("MemoryInfo", default_matcher, "type", "api/MemoryInfo")
 create_transformer("CpuLoadInfo", default_matcher, "type", "api/CpuLoadInfo")
+create_transformer("CpuLoadCoreInfo", default_matcher, "type", "api/CpuLoadCoreInfo")
 create_transformer("BatteryInfo", default_matcher, "type", "api/BatteryInfo")
 create_transformer("WeatherForecast", default_matcher, "type", "api/WeatherForecast")
 
@@ -641,6 +647,7 @@ create_transformer("KomorebiNotification", default_matcher, "type", "api/komoreb
 create_transformer("KomorebiNotificationEvent", default_matcher, "type", "api/komorebi/KomorebiNotificationEvent")
 create_transformer("KomorebiOperationBehaviour", default_matcher, "alias", "api/komorebi/KomorebiOperationBehaviour")
 create_transformer("KomorebiRect", default_matcher, "type", "api/komorebi/KomorebiRect")
+create_transformer("Ring_for_Container", default_matcher, "type", "api/komorebi/Ring_for_Container")
 create_transformer("KomorebiSizing", default_matcher, "alias", "api/komorebi/KomorebiSizing")
 create_transformer("KomorebiSocketMessage", default_matcher, "type", "api/komorebi/KomorebiSocketMessage")
 create_transformer("KomorebiStackbarLabel", default_matcher, "alias", "api/komorebi/KomorebiStackbarLabel")
@@ -655,6 +662,15 @@ create_transformer("KomorebiWorkspace", default_matcher, "type", "api/komorebi/K
 create_transformer("KomorebiWorkspaceRing", default_matcher, "type", "api/komorebi/KomorebiWorkspaceRing")
 create_transformer("Base", default_matcher, "userdata", "api/Base")
 create_transformer("BaseProps", default_matcher, "type", "api/BaseProps")
+
+# Every class and alias declared in hitokage-lua-lib needs a page above. The hand-kept list drifts
+# from the annotations, so fail the build instead of silently leaving a type unlinked.
+declared_types: set[str] = set()
+for lua_file in glob.glob("hitokage-lua-lib/**/*.lua", recursive=True):
+    with open(lua_file, "r", encoding="utf8") as lua_source:
+        declared_types.update(re.findall(r"^---@(?:class|alias)\s+([\w.]+)", lua_source.read(), re.MULTILINE))
+if missing_pages := sorted(declared_types - transformers.keys()):
+    raise ValueError(f"No API page for {', '.join(missing_pages)}; add a create_transformer entry in docs/gen_pages.py")
 
 for item in data.root:
     if item.name in transformers and (
