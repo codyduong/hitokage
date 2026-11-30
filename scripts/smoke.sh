@@ -61,26 +61,52 @@ windows_pid_alive() {
   tasklist //FI "PID eq $1" //NH 2>/dev/null | grep -q " $1 "
 }
 
+slot_busy() {
+  echo "smoke: the test slot is $1 ($slot)." >&2
+  echo "smoke: wait for that run, or delete the directory if that process is gone." >&2
+  exit 2
+}
+
+lost_race() {
+  echo "smoke: the test slot changed while this run was taking it; try again" >&2
+  exit 2
+}
+
 take_slot() {
   mkdir -p "$(dirname "$slot")"
-  if ! mkdir "$slot" 2>/dev/null; then
-    local holder
-    holder=$(cat "$slot/pid" 2>/dev/null)
-    if [ -n "$holder" ] && ! windows_pid_alive "$holder"; then
-      echo "smoke: removing stale test slot left by dead pid $holder"
-      rm -rf "$slot"
-      mkdir "$slot" 2>/dev/null || {
-        echo "smoke: lost the race for the test slot; try again" >&2
-        exit 2
-      }
-    else
-      echo "smoke: the test slot is held by pid ${holder:-unknown} ($slot)." >&2
-      echo "smoke: wait for that run, or delete the directory if that process is gone." >&2
-      exit 2
-    fi
+  if mkdir "$slot" 2>/dev/null; then
+    echo "$my_pid" >"$slot/pid"
+  else
+    reclaim_slot
   fi
-  echo "$my_pid" >"$slot/pid"
   holding_slot=1
+}
+
+# Take over a slot whose holder is gone: its pid is dead, or it has had no pid file for 60s (a
+# run killed between mkdir and writing its pid). The slot directory stays in place throughout, so
+# no other run can mkdir it meanwhile. The pid file is claimed by an atomic rename or an O_EXCL
+# create (set -C), so of two runs reclaiming the same slot only one wins.
+reclaim_slot() {
+  local holder mtime age
+  holder=$(cat "$slot/pid" 2>/dev/null)
+  if [ -n "$holder" ]; then
+    windows_pid_alive "$holder" && slot_busy "held by pid $holder"
+    # Another run may have reclaimed the slot since we read it: move the pid file aside and check
+    # it still names the dead pid; if not, put it back.
+    mv "$slot/pid" "$slot/pid.$my_pid" 2>/dev/null || lost_race
+    if [ "$(cat "$slot/pid.$my_pid" 2>/dev/null)" != "$holder" ]; then
+      mv "$slot/pid.$my_pid" "$slot/pid" 2>/dev/null
+      lost_race
+    fi
+    rm "$slot/pid.$my_pid"
+    echo "smoke: reclaiming the test slot from dead pid $holder"
+  else
+    mtime=$(stat -c %Y "$slot" 2>/dev/null) || lost_race
+    age=$(($(date +%s) - mtime))
+    [ "$age" -ge 60 ] || slot_busy "being taken by another run that has not written its pid yet"
+    echo "smoke: reclaiming the test slot: no pid file for ${age}s (a run was killed before writing it)"
+  fi
+  (set -C && echo "$my_pid" >"$slot/pid") 2>/dev/null || lost_race
 }
 
 # Wait up to 10s for our instance's control pipe to close.
