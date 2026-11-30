@@ -1,0 +1,32 @@
+name: Commit trailers
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  trailers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check AI attribution trailers
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # merge-base, not base.sha: base.sha is frozen at the event and goes stale on re-runs
+          BASE=$(git merge-base "origin/$BASE_REF" "$HEAD")
+          status=0
+          for c in $(git rev-list "$BASE..$HEAD"); do
+            git log -1 --format=%B "$c" > "$RUNNER_TEMP/msg"
+            if ! sh scripts/check-commit-trailers.sh "$RUNNER_TEMP/msg"; then
+              echo "  in commit $(git log -1 --format='%h %s' "$c")"
+              status=1
+            fi
+          done
+          exit $status
