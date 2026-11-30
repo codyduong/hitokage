@@ -32,3 +32,9 @@ LIB = { value = "{% if 'http:gtk4' in tools %}{{ tools['http:gtk4'].path }}/lib{
 [tasks.setup]
 description = "Install the git hooks and the docs dependencies"
 run = ["lefthook install", "python -m pip install -r requirements.txt"]
+
+[tasks.smoke]
+description = "Build, then drive a real test bar through hitokagec (args: [reloads] [example...])"
+# cmd.exe can resolve `bash` to WSL's System32\bash.exe; running through `bash -c` gets the Git/MSYS bash.
+shell = "bash -c"
+run = ["cargo build -p hitokage -p hitokagec", "bash scripts/smoke.sh"]
