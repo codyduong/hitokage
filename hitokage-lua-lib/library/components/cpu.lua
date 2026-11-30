@@ -115,6 +115,7 @@ function cpu_instance:set_format(format) end
 ---@field usage number
 
 ---Links to CpuLoadCoreInfo hitokage-core\src\components\cpu.rs
+
 ---@class CpuLoadCoreInfo
 ---@field user number
 ---@field nice number
