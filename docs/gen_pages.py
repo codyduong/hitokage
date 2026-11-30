@@ -351,7 +351,7 @@ def parse_fn(name: str, fn: Extends) -> Tuple[str, str]:
     for arg in fn.args:
         if not arg.name:
             if arg.type == "...":
-                params.append(f"...{arg.view}")
+                params.append(f"...: {arg.view}")
             else:
                 raise ValueError(f"Failed to parse")
             continue
@@ -367,7 +367,8 @@ def parse_fn(name: str, fn: Extends) -> Tuple[str, str]:
         desc += "\n {: .hitokage-param .md-typeset }" # https://python-markdown.github.io/extensions/attr_list/ 
         paramDescriptions.append(desc)
 
-    fnsig: str = f"```lua\nfunction {name}({", ".join(params)}) -> {"|".join([rv.view for rv in fn.returns]) if fn.returns else "nil"}\n```"
+    returns: str = f" -> {", ".join([rv.view for rv in fn.returns])}" if fn.returns else ""
+    fnsig: str = f"```lua\nfunction {name}({", ".join(params)}){returns}\n```"
     res: str = ""
 
     if len(paramDescriptions) > 0:
