@@ -112,6 +112,7 @@ The configuration directory (holding `init.lua` and `styles.css`) is resolved by
 |----------|---------|--------|
 | `HITOKAGE_CONFIG_HOME` | both | Override the config directory. |
 | `HITOKAGE_NO_WATCH` | `hitokage` | If set, start with filesystem hot-reload watching disabled. |
+| `HITOKAGE_INSTANCE` | both | Name a separate instance: suffixes the control pipe, the komorebi subscriber and the GTK app id (`hitokagec-<name>.sock`, `hitokage-<name>.sock`, `com.example.hitokage_<name>`). Unset or empty keeps the default names. Resolved by `hitokage_ipc::config::InstanceNames`. |
 | `HITOKAGE_DEV_USE_EXAMPLE` | `hitokage` (dev feature) | Choose which `examples/` config to load. |
 
 ## Architecture: two independent IPC channels
