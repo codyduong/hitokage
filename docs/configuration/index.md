@@ -3,6 +3,14 @@
 *hitokage* is configured with lua and css[^1]. *hitokage* by default looks for your configuration in
 `%USERPROFILE%/.config/hitokage` and it looks for `init.lua` and `styles.css`.
 
+*hitokage* and [*hitokagec*](../hitokagec.md) resolve the configuration directory the same way
+and honor these environment variables:
+
+| Variable | Description |
+| --- | --- |
+| `HITOKAGE_CONFIG_HOME` | Overrides the configuration directory (the folder holding `init.lua` and `styles.css`). Defaults to `%USERPROFILE%/.config/hitokage`. |
+| `HITOKAGE_NO_WATCH` | If set, *hitokage* starts with filesystem hot-reload watching disabled (equivalent to `hitokagec start --no-watch`). |
+
 The minimal configuration might look something like this:
 
 `init.lua`
