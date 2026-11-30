@@ -1,0 +1,183 @@
+# AGENTS.md
+
+Guidance for anyone, human or agent, working in the **hitokage** repository. Every coding
+agent reads this file; `CLAUDE.md` imports it.
+
+## What this is
+
+*hitokage* (日と影) is a configurable status bar for **Windows**, written in Rust with the
+[relm4](https://github.com/Relm4/Relm4) GTK4 GUI library. It is primarily used alongside the
+[komorebi](https://github.com/LGUG2Z/komorebi) tiling window manager but also works as a
+standalone taskbar replacement. It is configured with **Lua** (`init.lua`) and **CSS**
+(`styles.css`).
+
+> Runtime is Windows-only: the codebase depends heavily on Win32 APIs (`windows` crate),
+> `gdk4-win32`, `SHAppBarMessage`, named pipes, etc. Non-Windows targets do not build/run.
+> Keep cross-platform code (e.g. `hitokagec`, `hitokage-ipc`) `cfg`-gated where it touches
+> platform specifics, but do not expect the GUI to run off Windows.
+
+## Workspace layout
+
+| Crate | Role | Needs GTK |
+|-------|------|-----------|
+| `hitokage` | The bar binary. relm4 `App`, hot-reload orchestration, komorebi + control sockets, GTK setup. | yes |
+| `hitokage-core` | Shared GUI logic: components (bar, clock, workspace, weather, …), structs, event bus, Win32 utils. | yes |
+| `hitokage-lua` | Builds the Lua runtime/API surface exposed to user `init.lua`. | yes |
+| `hitokage-macros` | Proc macros used across the GUI crates. | no |
+| `hitokage-ipc` | **serde-only** shared types: control-channel `Command`/`Response`, config-dir resolution. No GTK/WM deps. | no |
+| `hitokagec` | The control CLI (`clap`). Talks to a running `hitokage` over the control socket. | no |
+| `luahelper` | Helpers for Lua <-> Rust value conversion. | no |
+| `hitokage-lua-lib` | LuaLS type annotations for user configs (not a Rust crate). Hand-written; keep in sync with `hitokage-lua`. | no |
+
+## Build / run
+
+Requires the GTK4 dev libraries. CI pins gvsbuild `2024.8.0` (GTK 4.14.4), the version the
+gtk-rs 0.8 bindings link against; install the same release locally
+([gvsbuild](https://github.com/wingtk/gvsbuild#development-environment), see the README).
+Newer GTK fails to link.
+
+```sh
+cargo run --release                 # run the bar against ~/.config/hitokage
+cargo run --features development     # run against the in-repo examples/ configs
+cargo build -p hitokagec            # build just the CLI (no GTK toolchain needed)
+cargo install --path hitokage       # install the bar
+cargo install --path hitokagec      # install the CLI
+```
+
+`hitokage/build.rs` copies the GTK DLLs next to the built executable so a foreign DLL on
+`PATH` (e.g. another program's `iconv.dll`) is never loaded. `cargo install` does not carry
+them; copy the GTK `bin/*.dll` next to the installed `hitokage.exe` yourself.
+
+### Type-checking without GTK
+
+```sh
+cargo check -p hitokage-ipc -p hitokagec
+```
+
+Anything touching `hitokage`, `hitokage-core` or `hitokage-lua` needs the GTK toolchain.
+
+### Verifying a change on the real bar
+
+Build the whole workspace, then drive a real instance through `hitokagec` with the config
+pointed at an example (PowerShell):
+
+```powershell
+cargo build
+$env:HITOKAGE_CONFIG_HOME = "examples/minimal"   # or examples/testbench
+target/debug/hitokagec --verbose start
+target/debug/hitokagec status
+target/debug/hitokagec reload
+target/debug/hitokagec log --once
+target/debug/hitokagec stop
+```
+
+`hitokagec` launches the `hitokage.exe` next to itself, so this tests your build. `--verbose`
+explicitly keeps the bar's stdout and stderr on your terminal; without it the bar is started
+detached and its stderr may not reach you. Watch stderr: a panic on a worker thread reaches
+only stderr, not `hitokagec log`. Run one bar per
+machine at a time: a second instance cannot open the control pipe, so `hitokagec` keeps
+driving the first one.
+
+## Configuration resolution
+
+The configuration directory (holding `init.lua` and `styles.css`) is resolved by
+`hitokage_ipc::config::config_dir()`, used by both binaries so they always agree:
+
+1. `HITOKAGE_CONFIG_HOME` env var, if set — points directly at the config directory.
+2. Otherwise `~/.config/hitokage`.
+
+`hitokage-core::get_hitokage_asset` delegates here for release builds; under the
+`development` feature it instead points at `./examples/…` (selected by `HITOKAGE_DEV_USE_EXAMPLE`
+= `minimal` | `testbench`).
+
+### Environment variables
+
+| Variable | Used by | Effect |
+|----------|---------|--------|
+| `HITOKAGE_CONFIG_HOME` | both | Override the config directory. |
+| `HITOKAGE_NO_WATCH` | `hitokage` | If set, start with filesystem hot-reload watching disabled. |
+| `HITOKAGE_DEV_USE_EXAMPLE` | `hitokage` (dev feature) | Choose which `examples/` config to load. |
+
+## Architecture: two independent IPC channels
+
+Keep these separate — conflating them couples the control plane to a specific WM.
+
+1. **Event channel** (`hitokage/src/socket.rs`, inbound): the tiling manager pushes state to
+   the bar. Currently komorebi-specific (`komorebi-client`, `hitokage.sock`). This is the layer
+   that would grow a per-WM backend abstraction if other window managers are supported.
+2. **Control channel** (`hitokage/src/control.rs` server ↔ `hitokagec/src/client.rs` client,
+   outbound): `hitokagec` controls the bar. Transport is the cross-platform
+   [`interprocess`](https://crates.io/crates/interprocess) local socket (named pipe
+   `hitokagec.sock` on Windows). Protocol is JSON `Command`/`Response` from `hitokage-ipc`.
+   **This channel is WM-agnostic and must not depend on `komorebi-client`.**
+
+Control commands are dispatched into the relm4 `App` as `AppMsg::Control*` messages. Imperative
+reload reuses the same reload machinery as the filesystem watcher via a shared `ReloadSource`
+channel, so there is one reload path, not two. `hitokagec log` is served from the control
+socket thread, not the `App`, so it works while the GUI is wedged.
+
+## `hitokagec` commands
+
+`start`, `stop`, `reload`, `restart`, `status`, `watch <on|off>`, `log [--once]`, `config path`,
+`ping`, `completions <shell>`. Global `--config-dir <DIR>` overrides `HITOKAGE_CONFIG_HOME`;
+global `--verbose` prints diagnostics and keeps a started instance attached to the terminal.
+
+## Gates
+
+CI is the only hard gate. Local hooks run through [lefthook](https://github.com/evilmartians/lefthook);
+install it once per clone with `lefthook install`.
+
+| Hook | Runs |
+|------|------|
+| `pre-commit` | `cargo fmt --all -- --check` on staged `.rs` files |
+| `pre-push` | `cargo clippy --workspace` (compiles the GTK tree, so it is slow the first time) |
+| `commit-msg` | `scripts/check-commit-trailers.sh`: attribution trailer format (see below) |
+
+Fix formatting with `cargo fmt --all` (`rustfmt.toml`: `max_width = 120`, `tab_spaces = 2`).
+Lua is formatted with StyLua 2.0.2, the version CI pins; older or Lua 5.1-only builds cannot
+parse the configs' `goto` labels.
+
+## Attribution
+
+The human who directs and accepts a change is its git author; agents never commit under their
+own identity. Mark agent work with exactly one trailer per agent:
+
+| The agent wrote… | Trailer |
+|------------------|---------|
+| essentially all of the commit | `Generated-by: <agent>:<model>` |
+| part of the commit | `Assisted-by: <agent>:<model>` |
+| nothing beyond mechanical changes (formatting, renames, autocomplete) | none |
+
+Example: `Generated-by: Claude Code:claude-opus-5-5`. Use the model id the agent actually ran
+on; write `unknown` when it cannot be known. Never list an AI as `Co-authored-by`.
+`scripts/check-commit-trailers.sh` enforces the format, one trailer per agent, and no AI or bot
+co-authors, locally (commit-msg hook) and on every PR commit in CI. It cannot detect a missing
+trailer, so adding it is on you.
+
+Line-level attribution comes from [git-ai](https://github.com/git-ai-project/git-ai) where it
+is installed. It is optional for contributors; commits without it simply carry no line data.
+
+## Working in this repo
+
+- **Conventional commits** (`.czrc` → `cz-conventional-changelog`), e.g. `feat:`, `fix:`,
+  `docs:`, `refactor:`. Match existing history. PRs are merged by rebase, so every commit
+  message lands on `master` as written.
+- Builders use [`bon`](https://crates.io/crates/bon).
+- Issues labelled `human-exercise` are reserved for the maintainer to write by hand. Agents
+  must not implement them; reviewing or giving hints is fine.
+- Rationale goes in commit messages, PR descriptions and issues. Do not add decision logs.
+
+### Working in parallel
+
+- One git worktree per agent, each with its own `target/`. Never share `CARGO_TARGET_DIR`:
+  `hitokagec start` launches the `hitokage.exe` beside it, so a shared target dir runs another
+  agent's build.
+- Dependency bumps happen on one branch at a time. Resolve `Cargo.lock` conflicts by taking the
+  base version and re-running `cargo update -p <crate>`; never hand-merge it.
+- Live tests on the real bar are one at a time per machine (see "Verifying a change").
+
+## Known TODOs
+
+- **Space reservation on non-primary monitors** is unreliable (see `SHAppBarMessage` usage in
+  `hitokage-core/src/components/bar.rs`). May be a hitokage bug or a komorebi config
+  interaction — lower priority, needs on-device debugging.

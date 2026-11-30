@@ -1,0 +1,7 @@
+# Follow AGENTS.md: read it, keep the human as git author and committer, add the
+# Attribution trailer yourself instead of aider's Co-authored-by, and run the git hooks.
+read: AGENTS.md
+attribute-author: false
+attribute-committer: false
+attribute-co-authored-by: false
+git-commit-verify: true
