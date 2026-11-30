@@ -45,9 +45,9 @@ mise run docs    # builds the docs site into site/, as CI does (Lua API types in
 mise is optional. Without it, install these yourself at the versions `mise.toml` pins:
 
 - **Rust:** pinned in `rust-toolchain.toml` (rustup reads it; run `rustup toolchain install`).
-- **GTK4:** gvsbuild `2024.8.0` (GTK 4.14.4), the version the gtk-rs 0.8 bindings link
-  against; newer GTK fails to link. Unzip the
-  [release](https://github.com/wingtk/gvsbuild/releases/tag/2024.8.0), put its `bin` on
+- **GTK4:** gvsbuild `2026.10.0` (GTK 4.24.1), the version the gtk-rs 0.11 bindings target
+  (`gdk4` feature `v4_24`). Unzip the
+  [release](https://github.com/wingtk/gvsbuild/releases/tag/2026.10.0), put its `bin` on
   `PATH`, and point `PKG_CONFIG_PATH` at `lib/pkgconfig` and `LIB` at `lib`.
 - **lefthook, StyLua, lua-language-server, Python:** only for the hooks, Lua formatting and
   the docs build.

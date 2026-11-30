@@ -12,7 +12,7 @@ More specifically _hitokage_ uses [Lua5.4](https://www.lua.org/versions.html), a
 
 _hitokage_ supports css styling. 
 
-More specifically _hitokage_ uses [Gtk 4.14.4](https://gitlab.gnome.org/GNOME/gtk) under the hood, which
+More specifically _hitokage_ uses [Gtk 4.24.1](https://gitlab.gnome.org/GNOME/gtk) under the hood, which
 uses a subset of css. View [Gtk – 4.0: GTK CSS Properties](https://docs.gtk.org/gtk4/css-properties.html) for more information.
 
 ## Components

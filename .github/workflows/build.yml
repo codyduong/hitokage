@@ -83,7 +83,7 @@ jobs:
           fetch-depth: 0
 
       # The same tools local devs get from mise.toml: the Rust toolchain (rust-toolchain.toml)
-      # and GTK 4.14.4, with PATH, PKG_CONFIG_PATH and LIB exported to later steps.
+      # and GTK 4.24.1, with PATH, PKG_CONFIG_PATH and LIB exported to later steps.
       # Caches are saved only from master: GitHub lets a PR restore caches saved on master, but
       # a cache saved by one PR is visible only to that PR.
       - name: Install tools with mise
