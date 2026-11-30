@@ -8,6 +8,7 @@ idiomatic_version_file_enable_tools = ["rust"]
 
 [tools]
 lefthook = "2.2.4"
+gitleaks = "8.30.1"              # secret scanning, in the pre-commit hook and CI
 stylua = "2.0.2"                 # the version CI checks Lua formatting with
 lua-language-server = "3.11.1"   # the version the docs build exports types with
 python = "3.12"                  # docs build (mkdocs)
@@ -32,3 +33,7 @@ LIB = { value = "{% if 'http:gtk4' in tools %}{{ tools['http:gtk4'].path }}/lib{
 [tasks.setup]
 description = "Install the git hooks and the docs dependencies"
 run = ["lefthook install", "python -m pip install -r requirements.txt"]
+
+[tasks.secrets]
+description = "Scan the full git history for leaked secrets (CI runs the same scan)"
+run = "gitleaks git --redact --no-banner --verbose ."

@@ -37,7 +37,7 @@ The recommended setup is [mise](https://mise.jdx.dev) (2026.7.14 or newer). With
 the MSVC build tools (Visual Studio Build Tools, "Desktop development with C++") installed:
 
 ```sh
-mise install     # Rust, GTK, lefthook, StyLua, lua-language-server, Python, git-ai
+mise install     # Rust, GTK, lefthook, gitleaks, StyLua, lua-language-server, Python, git-ai
 mise run setup   # installs the git hooks and the docs' Python dependencies
 ```
 
@@ -139,8 +139,13 @@ global `--verbose` prints diagnostics and keeps a started instance attached to t
 
 ## Gates
 
-CI is the only hard gate. Local hooks run through [lefthook](https://github.com/evilmartians/lefthook);
-install it once per clone with `lefthook install`.
+CI is the only hard gate. Every PR runs the build job (`cargo fmt --check`, `check`, `clippy`,
+`cargo test --workspace`, a release build and the MSI) when Rust, Lua or the build workflow
+change; StyLua on Lua changes; the attribution trailer check on every commit; and a gitleaks
+scan of the whole history (`mise run secrets` runs the same scan locally).
+
+Local hooks run through [lefthook](https://github.com/evilmartians/lefthook); install them once
+per clone with `lefthook install` (or `mise run setup`).
 
 | Hook | Runs |
 |------|------|
