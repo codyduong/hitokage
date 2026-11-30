@@ -3,3 +3,4 @@ checksums.txt
 *.zip
 mise.local.toml
 .venv/
+.claude/worktrees/
