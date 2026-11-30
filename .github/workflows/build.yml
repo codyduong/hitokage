@@ -110,6 +110,7 @@ jobs:
           cargo fmt --check
           cargo check
           cargo clippy
+          cargo test --workspace
 
       - name: Run a full build
         run: |
