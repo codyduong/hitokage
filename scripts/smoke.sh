@@ -14,6 +14,12 @@
 # Needs Git Bash or MSYS2 bash on Windows. Build first; `mise run smoke` does both.
 set -u
 
+# The Windows paths (pwd -W) and Windows PIDs (/proc/$$/winpid) below exist only in MSYS bash.
+[ -r /proc/$$/winpid ] || {
+  echo "smoke: needs Git Bash or MSYS2 bash (this bash has no /proc/\$\$/winpid); try: mise run smoke" >&2
+  exit 2
+}
+
 usage() {
   echo "usage: scripts/smoke.sh [reloads] [example...]" >&2
   exit 2
