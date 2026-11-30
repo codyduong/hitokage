@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::path::PathBuf;
 
 pub const CONFIG_HOME_ENV: &str = "HITOKAGE_CONFIG_HOME";
@@ -81,7 +82,12 @@ impl InstanceNames {
 
   /// Names for the instance that `HITOKAGE_INSTANCE` selects.
   pub fn from_env() -> Result<Self, InvalidInstance> {
-    match std::env::var_os(INSTANCE_ENV) {
+    Self::from_env_value(std::env::var_os(INSTANCE_ENV))
+  }
+
+  /// Names for a raw `HITOKAGE_INSTANCE` value, as `std::env::var_os` returns it.
+  pub fn from_env_value(value: Option<OsString>) -> Result<Self, InvalidInstance> {
+    match value {
       None => Self::for_instance(None),
       Some(value) => match value.to_str() {
         Some(id) => Self::for_instance(Some(id)),
@@ -145,6 +151,49 @@ mod tests {
         "{bad:?} should be rejected"
       );
     }
+  }
+
+  #[test]
+  fn env_value_unset_or_empty_keeps_the_default_names() {
+    let expected = InstanceNames {
+      control_socket: "hitokagec.sock".into(),
+      komorebi_subscriber: "hitokage.sock".into(),
+      app_id: "com.example.hitokage".into(),
+    };
+    assert_eq!(InstanceNames::from_env_value(None), Ok(expected.clone()));
+    assert_eq!(InstanceNames::from_env_value(Some(OsString::new())), Ok(expected));
+  }
+
+  #[test]
+  fn env_value_valid_suffixes_every_name() {
+    assert_eq!(
+      InstanceNames::from_env_value(Some(OsString::from("smoke"))),
+      Ok(InstanceNames {
+        control_socket: "hitokagec-smoke.sock".into(),
+        komorebi_subscriber: "hitokage-smoke.sock".into(),
+        app_id: "com.example.hitokage_smoke".into(),
+      })
+    );
+  }
+
+  #[test]
+  fn env_value_invalid_is_rejected() {
+    assert_eq!(
+      InstanceNames::from_env_value(Some(OsString::from("bad name"))),
+      Err(InvalidInstance("bad name".to_string()))
+    );
+  }
+
+  #[cfg(windows)]
+  #[test]
+  fn env_value_not_unicode_is_rejected() {
+    use std::os::windows::ffi::OsStringExt;
+    // 'a' followed by an unpaired high surrogate
+    let value = OsString::from_wide(&[0x61, 0xD800]);
+    assert_eq!(
+      InstanceNames::from_env_value(Some(value)).unwrap_err().to_string(),
+      "HITOKAGE_INSTANCE=\"a\u{FFFD}\" is invalid: use 1 to 64 ASCII letters, digits, '-' or '_'"
+    );
   }
 
   #[test]
