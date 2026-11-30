@@ -13,10 +13,10 @@
 ---* <a href="/hitokage/api/WrapClockProps" title="WrapClockProps">`WrapClockProps`</a>
 ---* <a href="/hitokage/api/WrapCpuProps" title="WrapCpuProps">`WrapCpuProps`</a>
 ---* <a href="/hitokage/api/WrapIconProps" title="WrapIconProps">`WrapIconProps`</a>
----* <a href="/hitokage/api/WrapIconProps" title="WrapLabelProps">`WrapLabelProps`</a>
----* <a href="/hitokage/api/WrapIconProps" title="WrapMemoryProps">`WrapMemoryProps`</a>
----* <a href="/hitokage/api/WrapIconProps" title="WrapWeatherProps">`WrapWeatherProps`</a>
----* <a href="/hitokage/api/WrapIconProps" title="WrapWorkspaceProps">`WrapWorkspaceProps`</a>
+---* <a href="/hitokage/api/WrapLabelProps" title="WrapLabelProps">`WrapLabelProps`</a>
+---* <a href="/hitokage/api/WrapMemoryProps" title="WrapMemoryProps">`WrapMemoryProps`</a>
+---* <a href="/hitokage/api/WrapWeatherProps" title="WrapWeatherProps">`WrapWeatherProps`</a>
+---* <a href="/hitokage/api/WrapWorkspaceProps" title="WrapWorkspaceProps">`WrapWorkspaceProps`</a>
 ---
 ---Used in the following:
 ---
