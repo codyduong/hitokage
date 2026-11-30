@@ -25,19 +25,19 @@ function icon_instance:get_type() end
 
 ---Gets the path to the file the icon is displaying.
 ---
----@return nil
-function icon_instance:get_file() end
+---@return string
+function icon_instance:get_image() end
 
 ---Fetches the reactive file for the icon.
 ---
----@return string
+---@return ReactiveString
 ---@nodiscard
-function icon_instance:get_file_reactive() end
+function icon_instance:get_image_reactive() end
 
 ---Sets the icon from from the a path for displaying.
 ---
 ---[View gtk4 documentation](https://docs.gtk.org/gtk4/method.Image.set_from_file.html)
 ---
 ---@param string string
----@return string
-function icon_instance:set_file(string) end
+---@return nil
+function icon_instance:set_image(string) end
