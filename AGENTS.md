@@ -31,10 +31,25 @@ standalone taskbar replacement. It is configured with **Lua** (`init.lua`) and *
 
 ## Build / run
 
-Requires the GTK4 dev libraries. CI pins gvsbuild `2024.8.0` (GTK 4.14.4), the version the
-gtk-rs 0.8 bindings link against; install the same release locally
-([gvsbuild](https://github.com/wingtk/gvsbuild#development-environment), see the README).
-Newer GTK fails to link.
+### Toolchain and dev tools
+
+The recommended setup is [mise](https://mise.jdx.dev) (2026.7.14 or newer). With mise and
+the MSVC build tools (Visual Studio Build Tools, "Desktop development with C++") installed:
+
+```sh
+mise install     # Rust, GTK, lefthook, StyLua, lua-language-server, Python, git-ai
+mise run setup   # installs the git hooks and the docs' Python dependencies
+```
+
+mise is optional. Without it, install these yourself at the versions `mise.toml` pins:
+
+- **Rust:** pinned in `rust-toolchain.toml` (rustup reads it; run `rustup toolchain install`).
+- **GTK4:** gvsbuild `2024.8.0` (GTK 4.14.4), the version the gtk-rs 0.8 bindings link
+  against; newer GTK fails to link. Unzip the
+  [release](https://github.com/wingtk/gvsbuild/releases/tag/2024.8.0), put its `bin` on
+  `PATH`, and point `PKG_CONFIG_PATH` at `lib/pkgconfig` and `LIB` at `lib`.
+- **lefthook, StyLua, lua-language-server, Python:** only for the hooks, Lua formatting and
+  the docs build.
 
 ```sh
 cargo run --release                 # run the bar against ~/.config/hitokage

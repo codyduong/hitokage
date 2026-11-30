@@ -1,0 +1,32 @@
+# Optional, recommended dev environment: `mise install`, then `mise run setup`.
+# You still need the MSVC build tools (Visual Studio Build Tools, "Desktop development with C++").
+min_version = "2026.7.14"
+
+[settings]
+# The Rust toolchain is pinned in rust-toolchain.toml so plain rustup users get the same one.
+idiomatic_version_file_enable_tools = ["rust"]
+
+[tools]
+lefthook = "2.2.4"
+stylua = "2.0.2"                 # the version CI checks Lua formatting with
+lua-language-server = "3.11.1"   # the version the docs build exports types with
+python = "3.12"                  # docs build (mkdocs)
+"github:git-ai-project/git-ai" = "1.7.6"
+
+# GTK 4.14.4 from gvsbuild, the version gtk-rs 0.8 links against; ships pkg-config.
+[tools."http:gtk4"]
+version = "2024.8.0"
+url = "https://github.com/wingtk/gvsbuild/releases/download/{{ version }}/GTK4_Gvsbuild_{{ version }}_x64.zip"
+format = "zip"
+bin_path = "bin"
+
+[env]
+_.python.venv = { path = ".venv", create = true, uv_create_args = ["--seed"] }   # --seed: uv venvs lack pip
+PKG_CONFIG_PATH = { value = "{{ tools['http:gtk4'].path }}/lib/pkgconfig", tools = true }
+# gtk-rs emits no link search path, so the linker finds the GTK import libs through LIB
+# (rustc adds the MSVC library dirs on top of it).
+LIB = { value = "{{ tools['http:gtk4'].path }}/lib", tools = true }
+
+[tasks.setup]
+description = "Install the git hooks and the docs dependencies"
+run = ["lefthook install", "python -m pip install -r requirements.txt"]

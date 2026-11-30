@@ -1,3 +1,5 @@
 target
 checksums.txt
 *.zip
+mise.local.toml
+.venv/
