@@ -23,6 +23,7 @@ jobs:
         uses: jdx/mise-action@v5
         with:
           install_args: python lua-language-server
+          cache_save: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Install Python Dependencies
         run: |

@@ -26,6 +26,7 @@ jobs:
         uses: jdx/mise-action@v5
         with:
           install_args: stylua
+          cache_save: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Check Lua files formatting
         run: |

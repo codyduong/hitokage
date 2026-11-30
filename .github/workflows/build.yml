@@ -84,14 +84,12 @@ jobs:
 
       # The same tools local devs get from mise.toml: the Rust toolchain (rust-toolchain.toml)
       # and GTK 4.14.4, with PATH, PKG_CONFIG_PATH and LIB exported to later steps.
+      # Caches are saved only from master: GitHub lets a PR restore caches saved on master, but
+      # a cache saved by one PR is visible only to that PR.
       - name: Install tools with mise
         uses: jdx/mise-action@v5
-
-      - name: Prep cargo dirs
-        run: |
-          New-Item "${env:USERPROFILE}\.cargo\registry" -ItemType Directory -Force
-          New-Item "${env:USERPROFILE}\.cargo\git" -ItemType Directory -Force
-        shell: powershell
+        with:
+          cache_save: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Set environment variables
         run: |
@@ -100,27 +98,12 @@ jobs:
           echo "SKIP_TESTS=" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
           echo 'C:\Program Files (x86)\WiX Toolset v3.14\bin' | Out-File -Append -FilePath $env:GITHUB_PATH
 
-      - name: Cache cargo registry, git trees and binaries
-        uses: actions/cache@v4
+      # Dependency build artifacts and the cargo registry. The key covers rustc, Cargo.lock,
+      # rust-toolchain.toml and RUSTFLAGS; on a miss it restores the nearest older cache.
+      - name: Cache cargo builds
+        uses: Swatinem/rust-cache@v2
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cargo/bin
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Get rustc commit hash
-        id: cargo-target-cache
-        run: |
-          echo "name=rust_hash::$(rustc -Vv | grep commit-hash | awk '{print $2}')" >> $GITHUB_OUTPUT
-        shell: bash
-
-      - name: Cache cargo build
-        uses: actions/cache@v4
-        with:
-          path: target
-          key: ${{ github.base_ref }}-${{ github.head_ref }}-${{ matrix.target }}-cargo-target-dir-${{ steps.cargo-target-cache.outputs.rust_hash }}-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: ${{ github.base_ref }}-${{ matrix.target }}-cargo-target-dir-${{ steps.cargo-target-cache.outputs.rust_hash }}-${{ hashFiles('**/Cargo.lock') }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Run Cargo checks
         run: |
