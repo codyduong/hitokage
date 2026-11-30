@@ -160,9 +160,9 @@ function weather_instance:get_format() end
 function weather_instance:get_format_reactive() end
 
 ---Set the format string
----@param string string
+---@param format string
 ---@return nil
-function weather_instance:set_format(string) end
+function weather_instance:set_format(format) end
 
 --------------------------------------------------------------------------------
 ---Links to WeatherForecast in 'hitokage-core\src\components\weather.rs'

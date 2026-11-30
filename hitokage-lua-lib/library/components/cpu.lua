@@ -97,9 +97,9 @@ function cpu_instance:get_format() end
 function cpu_instance:get_format_reactive() end
 
 ---Set the format string
----@param string string
+---@param format string
 ---@return nil
-function cpu_instance:set_format(string) end
+function cpu_instance:set_format(format) end
 
 --------------------------------------------------------------------------------
 ---Links to CpuLoadInfo hitokage-core\src\components\cpu.rs

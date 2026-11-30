@@ -38,6 +38,6 @@ function icon_instance:get_image_reactive() end
 ---
 ---[View gtk4 documentation](https://docs.gtk.org/gtk4/method.Image.set_from_file.html)
 ---
----@param string string
+---@param file string
 ---@return nil
-function icon_instance:set_image(string) end
+function icon_instance:set_image(file) end
