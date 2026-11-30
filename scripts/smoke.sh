@@ -41,6 +41,17 @@ my_pid=$(cat /proc/$$/winpid)
 holding_slot=""
 started=""
 
+for example in "${examples[@]}"; do
+  [ -f "$repo/examples/$example/init.lua" ] && continue
+  available=()
+  for init in "$repo"/examples/*/init.lua; do
+    init=${init%/init.lua}
+    available+=("${init##*/}")
+  done
+  echo "smoke: no example '$example' (no examples/$example/init.lua); available: ${available[*]}" >&2
+  exit 2
+done
+
 [ -x "$hitokagec" ] || {
   echo "no $hitokagec; build first: cargo build -p hitokage -p hitokagec" >&2
   exit 2
