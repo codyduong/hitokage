@@ -1,6 +1,6 @@
 {
   "Lua.workspace.library": [
-    "../hitokage-lua-lib/src/hitokage.lua"
+    "hitokage-lua-lib/library"
   ],
   "Lua.runtime.version": "Lua 5.4",
   "rust-analyzer.check.command": "clippy",
