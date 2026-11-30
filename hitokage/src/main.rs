@@ -535,8 +535,6 @@ fn main() {
 
   logbuf::init();
 
-  install_panic_hook();
-
   unsafe {
     SetProcessDpiAwareness(PROCESS_PER_MONITOR_DPI_AWARE).expect("Failed to set process DPI awareness");
   }
@@ -580,18 +578,8 @@ fn main() {
 }
 
 fn cleanup() {
-  socket::shutdown().expect("Failed to shutdown komorebi socket");
-}
-
-// A panic on any thread (e.g. a relm4 component task) otherwise leaves the process alive but
-// unresponsive, since the bar windows and control socket outlive the dropped component. Take the
-// whole process down so a dead instance can never masquerade as a controllable one.
-fn install_panic_hook() {
-  let default_hook = std::panic::take_hook();
-  std::panic::set_hook(Box::new(move |info| {
-    log::error!("fatal panic, shutting down: {info}");
-    default_hook(info);
-    let _ = std::panic::catch_unwind(cleanup);
-    std::process::exit(101);
-  }));
+  // komorebi is optional; if it is not running there is no subscription to remove
+  if let Err(err) = socket::shutdown() {
+    log::warn!("Failed to shutdown komorebi socket: {err}");
+  }
 }
