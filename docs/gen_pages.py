@@ -316,7 +316,35 @@ def proccess_rawdesc(text: str) -> str:
             output.append(text[i])
             i += 1
 
-    return ''.join(output)
+    # `[text](lua://Name.member)` links work in the editor but not in a browser; point them at the page.
+    result = re.sub(r"\]\(lua://([\w.]+)\)", lambda link: f"]({lua_link_target(link.group(1))})", ''.join(output))
+    if "lua://" in result:
+        raise ValueError(f"Unhandled lua:// link in: {result}")
+    return result
+
+
+def lua_link_target(target: str) -> str:
+    """The generated page (and anchor) for a `lua://Name` or `lua://Name.member` link."""
+    name, _, member = target.partition(".")
+    if name not in links:
+        raise ValueError(f"lua://{target}: no API page for {name}")
+    if not member:
+        return links[name]
+    assert data
+    fld = next(
+        (f for item in data.root if item.name == name for f in item.fields or [] if f.name == member and f.visible == "public"),
+        None,
+    )
+    if fld is None:
+        raise ValueError(f"lua://{target}: {name} has no public member {member}")
+    if fld.type == "setmethod" or (isinstance(fld.extends, ExtendsFunction) and any(arg.name == "self" for arg in fld.extends.args)):
+        return f"{links[name]}#method-{member}"
+    if fld.type == "setfield" and fld.view == "function":
+        return f"{links[name]}#function-{member}"
+    if fld.type == "doc.field":
+        return f"{links[name]}#attr-{member}"
+    raise ValueError(f"lua://{target}: cannot link to a {fld.type}")
+
 
 def starts_comment(text: str, pos: int) -> bool:
     return pos+3 < len(text) and text[pos:pos+4] == '<!--'

@@ -73,6 +73,8 @@ plugins:
 
 exclude_docs: |
   doc.md
+  doc.json
+  gen_pages.py
 
 extra_css:
   - stylesheets/extra.css

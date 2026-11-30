@@ -119,7 +119,7 @@ function base_instance:get_height() end
 ---<!--@mkdocs-include <a href="#method-set_height_request">`set_height_request`</a> or <a href="#method-set_size_request">`set_size_request`</a>.-->
 ---
 ---A value of `-1` stored in height indicates that it has not been set explicitly and the natural requisition of the widget will be used instead.
----To get the height a widget will actually request, call [`measure_height`](lua://Base.measure_height) instead of this function.
+---The height a widget will actually request comes from GTK's [`gtk_widget_measure`](https://docs.gtk.org/gtk4/method.Widget.measure.html), which hitokage does not expose.
 ---
 ---See also: <!--@mkdocs-ignore-next-line-->
 ---[`get_width_request`](lua://Base.get_width_request), [`get_size_request`](lua://Base.get_size_request).
@@ -166,7 +166,7 @@ function base_instance:set_hexpand(hexpand) end
 ---<!--@mkdocs-include <a href="#method-set_size_request">`set_size_request`</a>.-->
 ---
 ---A value of `-1` stored in width or height indicates that that dimension has not been set explicitly and the natural requisition of the widget will be used instead.
----To get the size a widget will actually request, call [`measure`](lua://Base.measure) instead of this function.
+---The size a widget will actually request comes from GTK's [`gtk_widget_measure`](https://docs.gtk.org/gtk4/method.Widget.measure.html), which hitokage does not expose.
 ---
 ---See also: <!--@mkdocs-ignore-next-line-->
 ---[`get_width_request`](lua://Base.get_width_request), [`get_height_request`](lua://Base.get_height_request).
@@ -237,7 +237,7 @@ function base_instance:get_width() end
 ---<!--@mkdocs-include <a href="#method-set_width_request">`set_width_request`</a> or <a href="#method-set_size_request">`set_size_request`</a>.-->
 ---
 ---A value of `-1` stored in width indicates that it has not been set explicitly and the natural requisition of the widget will be used instead.
----To get the width a widget will actually request, call [`measure_width`](lua://Base.measure_width) instead of this function.
+---The width a widget will actually request comes from GTK's [`gtk_widget_measure`](https://docs.gtk.org/gtk4/method.Widget.measure.html), which hitokage does not expose.
 ---
 ---See also: <!--@mkdocs-ignore-next-line-->
 ---[`get_height_request`](lua://Base.get_height_request), [`get_size_request`](lua://Base.get_size_request).
