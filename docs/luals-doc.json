@@ -1,0 +1,4 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "Lua.hover.enumsLimit": 1000
+}

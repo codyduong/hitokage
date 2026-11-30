@@ -39,6 +39,7 @@ the MSVC build tools (Visual Studio Build Tools, "Desktop development with C++")
 ```sh
 mise install     # Rust, GTK, lefthook, gitleaks, StyLua, lua-language-server, Python, git-ai
 mise run setup   # installs the git hooks and the docs' Python dependencies
+mise run docs    # builds the docs site into site/, as CI does (Lua API types included)
 ```
 
 mise is optional. Without it, install these yourself at the versions `mise.toml` pins:

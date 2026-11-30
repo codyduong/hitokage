@@ -37,3 +37,10 @@ run = ["lefthook install", "python -m pip install -r requirements.txt"]
 [tasks.secrets]
 description = "Scan the full git history for leaked secrets (CI runs the same scan)"
 run = "gitleaks git --redact --no-banner --verbose ."
+
+[tasks.docs]
+description = "Build the docs site into site/: export the Lua API types with lua-language-server, then mkdocs"
+run = [
+  "lua-language-server --doc hitokage-lua-lib --doc_out_path docs --configpath {{config_root}}/docs/luals-doc.json",
+  "mkdocs build --clean",
+]

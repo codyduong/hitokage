@@ -8,6 +8,15 @@ on:
       - 'docs/**'
       - 'hitokage-lua-lib/**/*.lua'
       - 'mkdocs.yml'
+      - 'mise.toml'
+      - '.github/workflows/docs.yml'
+  # Build (but do not deploy) on PRs so docs changes are checked before merge.
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'hitokage-lua-lib/**/*.lua'
+      - 'mkdocs.yml'
+      - 'mise.toml'
       - '.github/workflows/docs.yml'
 
 jobs:
@@ -29,21 +38,10 @@ jobs:
         run: |
           python -m pip install -r requirements.txt
 
-      - name: Cache Generated Docs
-        id: docs_cache
-        uses: actions/cache@v3
-        with:
-          path: ./docs/doc.json
-          key: ${{ runner.os }}-lua-docs-${{ hashFiles('hitokage-lua-lib/**/*.lua') }}
-
-      - name: Generate Lua Documentation
-        if: steps.docs_cache.outputs.cache-hit != 'true'
-        run: |
-          lua-language-server --doc "hitokage-lua-lib" --doc_out_path "docs"
-
-      - name: Build MkDocs Site
-        run: |
-          mkdocs build --clean
+      # The same task local devs run. Not cached: the type export takes seconds, and the old
+      # doc.json cache keyed only on .lua files served stale output after config changes.
+      - name: Build the docs site
+        run: mise run docs
 
       - name: Upload artifact for deployment
         uses: actions/upload-pages-artifact@v5
@@ -52,6 +50,7 @@ jobs:
 
   deploy:
     needs: build
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       pages: write
