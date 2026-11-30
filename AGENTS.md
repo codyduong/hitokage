@@ -157,8 +157,18 @@ own identity. Mark agent work with one trailer per tool:
 So Claude Code running Claude Opus 5.5 writes `Generated-by: Claude Code:claude-opus-5-5`,
 and Cursor running the same model writes `Generated-by: Cursor:claude-opus-5-5`. Never list
 an AI as `Co-authored-by`. `scripts/check-commit-trailers.sh` enforces the format, one trailer
-per tool, and no AI or bot co-authors, locally (commit-msg hook) and on every PR commit in CI. It cannot detect a missing
-trailer, so adding it is on you.
+per tool, and no AI or bot co-authors, locally (commit-msg hook) and on every PR commit in CI.
+It cannot detect a missing trailer, so adding it is on you.
+
+The same applies to what an agent writes on GitHub: an issue, a PR description or a comment
+that an agent wrote or substantially drafted ends with the same line, after a `---` rule:
+
+```markdown
+---
+Generated-by: Claude Code:claude-opus-5-5
+```
+
+Anything without that line reads as written by a person.
 
 Line-level attribution comes from [git-ai](https://github.com/git-ai-project/git-ai) where it
 is installed. It is optional for contributors; commits without it simply carry no line data.
