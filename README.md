@@ -102,6 +102,7 @@ environment variables (cross-platform):
 | --- | --- |
 | `HITOKAGE_CONFIG_HOME` | Overrides the configuration directory (the folder holding `init.lua` and `styles.css`). Defaults to `%USERPROFILE%/.config/hitokage`. |
 | `HITOKAGE_NO_WATCH` | If set, *hitokage* starts with filesystem hot-reload watching disabled (equivalent to `hitokagec start --no-watch`). |
+| `HITOKAGE_INSTANCE` | Runs a separate, named instance. *hitokage* and *hitokagec* given the same value use their own control pipe, komorebi subscription and GTK application id, so they never reach the default bar. Use letters, digits, `-` and `_`. Unset or empty selects the default instance. |
 
 ## Controlling hitokage
 
