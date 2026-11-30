@@ -1,0 +1,18 @@
+# Local gates (see AGENTS.md, "Gates"). CI is the hard gate. Install once per clone: lefthook install
+pre-commit:
+  commands:
+    rustfmt:
+      glob:
+        - "*.rs"
+        - "**/*.rs"
+      run: cargo fmt --all -- --check
+
+pre-push:
+  commands:
+    clippy:
+      run: cargo clippy --workspace
+
+commit-msg:
+  commands:
+    trailers:
+      run: sh scripts/check-commit-trailers.sh {1}
