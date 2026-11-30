@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "statusMessage": "cargo fmt",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // empty' | tr -d '\\r' | { read -r f; case \"$f\" in *.rs) cargo fmt --all --manifest-path \"${CLAUDE_PROJECT_DIR:-.}/Cargo.toml\" ;; esac; } 2>/dev/null || true"
+          },
+          {
+            "type": "command",
+            "async": true,
+            "asyncRewake": true,
+            "statusMessage": "cargo clippy",
+            "rewakeSummary": "cargo clippy found problems",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // empty' | tr -d '\\r' | { read -r f; case \"$f\" in *.rs) cargo clippy --workspace --manifest-path \"${CLAUDE_PROJECT_DIR:-.}/Cargo.toml\" --quiet 2>&1 || exit 2 ;; esac; }"
+          }
+        ]
+      }
+    ]
+  }
+}
