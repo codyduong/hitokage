@@ -156,8 +156,10 @@ jobs:
           .\rustup-init.exe -y --default-host=x86_64-pc-windows-msvc --profile=minimal
         shell: powershell
 
-      - name: Ensure stable toolchain is up to date
-        run: rustup update stable
+      # Installs the toolchain and components pinned in rust-toolchain.toml
+      # (rustup >= 1.28 no longer installs a missing active toolchain on demand).
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
         shell: bash
 
       - name: Install the target
