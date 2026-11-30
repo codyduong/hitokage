@@ -105,7 +105,7 @@ fn get_monitors() -> impl Iterator<Item = Monitor> {
   let iter = monitors.into_iter().enumerate().filter_map(move |(index, monitor)| {
     let mut geometry: MonitorGeometry = monitor.size;
 
-    let hmonitor = HMONITOR(monitor.hmonitor);
+    let hmonitor = HMONITOR(monitor.hmonitor as *mut _);
 
     let mut scale_factor: MonitorScaleFactor = MonitorScaleFactor::default();
 

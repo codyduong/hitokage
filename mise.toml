@@ -14,9 +14,9 @@ lua-language-server = "3.11.1"   # the version the docs build exports types with
 python = "3.12"                  # docs build (mkdocs)
 "github:git-ai-project/git-ai" = "1.7.6"
 
-# GTK 4.14.4 from gvsbuild, the version gtk-rs 0.8 links against; ships pkg-config.
+# GTK 4.24.1 from gvsbuild, the version gtk-rs 0.11 targets; ships pkg-config.
 [tools."http:gtk4"]
-version = "2024.8.0"
+version = "2026.10.0"
 url = "https://github.com/wingtk/gvsbuild/releases/download/{{ version }}/GTK4_Gvsbuild_{{ version }}_x64.zip"
 format = "zip"
 bin_path = "bin"

@@ -32,11 +32,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 #[derive(Copy, Clone)]
-struct HwndWrapper(HWND);
+struct HwndWrapper(isize);
 
 impl PartialEq for HwndWrapper {
   fn eq(&self, other: &Self) -> bool {
-    self.0 .0 == other.0 .0
+    self.0 == other.0
   }
 }
 
@@ -44,13 +44,13 @@ impl Eq for HwndWrapper {}
 
 impl Hash for HwndWrapper {
   fn hash<H: Hasher>(&self, state: &mut H) {
-    self.0 .0.hash(state);
+    self.0.hash(state);
   }
 }
 
 impl From<HWND> for HwndWrapper {
   fn from(value: HWND) -> Self {
-    Self(value)
+    Self(value.0 as isize)
   }
 }
 
@@ -154,7 +154,7 @@ fn setup_window_surface(
 
     SetWindowPos(
       hwnd,
-      HWND_NOTOPMOST,
+      Some(HWND_NOTOPMOST),
       geometry.x,
       geometry.y,
       0,

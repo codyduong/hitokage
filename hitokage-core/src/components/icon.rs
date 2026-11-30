@@ -57,7 +57,7 @@ impl Component for Icon {
   view! {
     gtk::Image {
       #[track = "model.changed(Icon::react())"]
-      set_file: Some(get_relative_path(model.file.get()).as_str()),
+      set_from_file: Some(get_relative_path(model.file.get())),
     }
   }
 
