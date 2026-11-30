@@ -8,7 +8,7 @@
           {
             "type": "command",
             "statusMessage": "cargo fmt",
-            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // empty' | tr -d '\\r' | { read -r f; case \"$f\" in *.rs) cargo fmt --all --manifest-path \"${CLAUDE_PROJECT_DIR:-.}/Cargo.toml\" ;; esac; } 2>/dev/null || true"
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // empty' | tr -d '\\r' | { read -r f; case \"$f\" in *.rs) root=$(git -C \"$(dirname \"$(printf '%s' \"$f\" | tr '\\\\' '/')\")\" rev-parse --show-toplevel) || exit 0; cargo fmt --all --manifest-path \"$root/Cargo.toml\" ;; esac; } 2>/dev/null || true"
           },
           {
             "type": "command",
@@ -16,7 +16,7 @@
             "asyncRewake": true,
             "statusMessage": "cargo clippy",
             "rewakeSummary": "cargo clippy found problems",
-            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // empty' | tr -d '\\r' | { read -r f; case \"$f\" in *.rs) cargo clippy --workspace --manifest-path \"${CLAUDE_PROJECT_DIR:-.}/Cargo.toml\" --quiet 2>&1 || exit 2 ;; esac; }"
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // empty' | tr -d '\\r' | { read -r f; case \"$f\" in *.rs) root=$(git -C \"$(dirname \"$(printf '%s' \"$f\" | tr '\\\\' '/')\")\" rev-parse --show-toplevel 2>/dev/null) || exit 0; cargo clippy --workspace --manifest-path \"$root/Cargo.toml\" --quiet 2>&1 || exit 2 ;; esac; }"
           }
         ]
       }
