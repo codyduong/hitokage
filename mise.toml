@@ -8,7 +8,7 @@ idiomatic_version_file_enable_tools = ["rust"]
 
 [tools]
 lefthook = "2.2.4"
-gitleaks = "8.30.1"              # secret scanning, in the pre-commit hook and CI
+gitleaks = "8.30.1"              # secret scanning: CI and `mise run secrets`
 stylua = "2.0.2"                 # the version CI checks Lua formatting with
 lua-language-server = "3.11.1"   # the version the docs build exports types with
 python = "3.12"                  # docs build (mkdocs)
