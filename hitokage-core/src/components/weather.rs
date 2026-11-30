@@ -303,8 +303,9 @@ impl AsyncComponent for Weather {
     let weather_station = match rx.await {
       Ok(v) => v,
       Err(err) => {
-        log::error!("err: {}", err);
-        panic!("rip weather TODO fix")
+        // the app dropped the request without replying, so it is shutting down; never finish init
+        log::warn!("Weather could not get a weather station, app is shutting down: {}", err);
+        std::future::pending().await
       }
     };
 

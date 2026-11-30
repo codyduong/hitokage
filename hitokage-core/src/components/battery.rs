@@ -119,8 +119,9 @@ impl AsyncComponent for Battery {
     let system = match rx.await {
       Ok(v) => v,
       Err(err) => {
-        log::error!("err: {}", err);
-        panic!("rip battery TODO fix")
+        // the app dropped the request without replying, so it is shutting down; never finish init
+        log::warn!("Battery could not get system info, app is shutting down: {}", err);
+        std::future::pending().await
       }
     };
 
