@@ -82,13 +82,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Get latest gvsbuild release tag
+      # Pinned to the GTK the gtk-rs 0.8 bindings link against (GTK 4.14.4); newer GTK
+      # dropped symbols gdk4-win32 0.8 imports. Bump together with gtk-rs in M3.
+      - name: Set gvsbuild release tag
         id: gvsbuild-release
         run: |
-          $response = Invoke-RestMethod -Uri "https://api.github.com/repos/wingtk/gvsbuild/releases/latest"
-          $tag = $response.tag_name
-          Write-Host $tag
-          echo "tag_name=$tag" | Out-File -Append -FilePath "$env:GITHUB_OUTPUT" -Encoding utf8
+          echo "tag_name=2024.8.0" | Out-File -Append -FilePath "$env:GITHUB_OUTPUT" -Encoding utf8
         shell: powershell
 
       - name: Cache GTK installation
@@ -96,7 +95,6 @@ jobs:
         with:
           path: C:\gtk-build
           key: ${{ runner.os }}-gtk-${{ steps.gvsbuild-release.outputs.tag_name }}
-          restore-keys: ${{ runner.os }}-gtk-
 
       - name: Install GTK if not cached
         if: steps.gvsbuild-release.outputs.tag_name
