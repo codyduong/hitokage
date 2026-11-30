@@ -140,18 +140,24 @@ parse the configs' `goto` labels.
 ## Attribution
 
 The human who directs and accepts a change is its git author; agents never commit under their
-own identity. Mark agent work with exactly one trailer per agent:
+own identity. Mark agent work with one trailer per tool:
 
 | The agent wrote… | Trailer |
 |------------------|---------|
-| essentially all of the commit | `Generated-by: <agent>:<model>` |
-| part of the commit | `Assisted-by: <agent>:<model>` |
+| essentially all of the commit | `Generated-by: <tool>:<model>` |
+| part of the commit | `Assisted-by: <tool>:<model>` |
 | nothing beyond mechanical changes (formatting, renames, autocomplete) | none |
 
-Example: `Generated-by: Claude Code:claude-opus-5-5`. Use the model id the agent actually ran
-on; write `unknown` when it cannot be known. Never list an AI as `Co-authored-by`.
-`scripts/check-commit-trailers.sh` enforces the format, one trailer per agent, and no AI or bot
-co-authors, locally (commit-msg hook) and on every PR commit in CI. It cannot detect a missing
+- `<tool>` is the tool that made the edit, as its maker names it: `Claude Code`, `Cursor`,
+  `Kiro`, `Codex`, `Copilot`, `Gemini CLI`, `Aider`, and so on. Name the tool, not the model's
+  vendor: the same Claude model can run in Claude Code, Cursor or Kiro.
+- `<model>` is the model id the tool actually ran on, e.g. `claude-opus-5-5` or `gpt-5`, or
+  `unknown` when it cannot be known.
+
+So Claude Code running Claude Opus 5.5 writes `Generated-by: Claude Code:claude-opus-5-5`,
+and Cursor running the same model writes `Generated-by: Cursor:claude-opus-5-5`. Never list
+an AI as `Co-authored-by`. `scripts/check-commit-trailers.sh` enforces the format, one trailer
+per tool, and no AI or bot co-authors, locally (commit-msg hook) and on every PR commit in CI. It cannot detect a missing
 trailer, so adding it is on you.
 
 Line-level attribution comes from [git-ai](https://github.com/git-ai-project/git-ai) where it
