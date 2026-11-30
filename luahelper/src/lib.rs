@@ -1,5 +1,3 @@
-#![macro_use]
-
 pub use mlua;
 use mlua::{IntoLua, Value as LuaValue};
 use std::cell::RefCell;
@@ -400,7 +398,7 @@ impl std::fmt::Debug for ValuePrinterHelper {
         Ok(s) => fmt.write_fmt(format_args!("\"{}\"", s.escape_default())),
         Err(_) => {
           let mut binary_string = "b\"".to_string();
-          for &b in s.as_bytes() {
+          for &b in s.as_bytes().as_ref() {
             if let Some(c) = char::from_u32(b as u32) {
               if c.is_ascii_alphanumeric() || c.is_ascii_punctuation() || c == ' ' {
                 binary_string.push(c);

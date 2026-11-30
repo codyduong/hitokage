@@ -1,16 +1,23 @@
+window {
+  /* Be careful about setting values here, this also modifies the debugger appearance */
+  font-family: 'MesloLGS Nerd Font Mono', 'Courier New', 'Bars', 'Font Awesome 5 Free';
+  font-size: 12px;
+  color: #000000;
+}
+
 .bar {
-  background-color: rgba(29, 32, 33, 1.0);
-  color: #f2e5bc;
+  background-color: rgba(60, 56, 54, 1.0);
+  color: #ffffe0;
   
-  font-family: 'MesloLGS NF', 'Courier New', 'Bars', 'Font Awesome 5 Free';
-  font-size: 14px;
-  line-height: 14px;
-  padding-left: 8px;
-  padding-right: 8px;
+  font-family: 'MesloLGS Nerd Font Mono', 'Courier New', 'Bars', 'Font Awesome 5 Free';
+  font-size: 12px;
+  line-height: 24px;
+  min-height: 24px;
 }
 
 .workspace {
-  padding: 0px 0px 0px 0px;
+  background-color: rgba(60, 56, 54, 1);
+  padding: 0px 0px 0px 8px;
   /* border: 1px solid rgba(255, 0, 0, 0.4); */
 }
 
@@ -19,11 +26,10 @@
   /* margin-left: 8px; */
   border: 1px solid rgba(168, 153, 132, 0.4);
 
-  color: #f2e5bc;
-  background-color: rgba(60, 56, 54, 0.4);
+  color: #ffffe0;
 
-  font-size: 11px;
-  /* border-radius: 11px; */
+  font-size: 12px;
+  line-height: 12px;
 
   transition: all 500ms;
   transition-property: min-width, background-color;
@@ -35,8 +41,85 @@
 
 .workspacechild:selected {
   /* min-width: 32px; */
-  border: 1px solid #f2e5bc;
-  background-color: #f2e5bc;
-  color: #333333;
+  border: 1px solid #ffffe0;
+  background-color: #ffffe0;
+  color: rgba(60, 56, 54, 1.0);
   font-weight: bold;
 }
+
+.data {
+  padding-right: 8px;
+}
+
+.bar-group {
+  background-color: rgba(60, 56, 54, 1);
+}
+
+.bar-group.left {
+  min-width: 160px;
+  border-radius: 0px 12px 12px 0px;
+}
+
+.bar-group.center {
+  margin-left: 8px;
+  padding-left: 8px;
+  padding-right: 8px;
+  border-radius: 12px;
+}
+
+.bar-group.right {
+  padding-left: 8px;
+  padding-right: 8px;
+  border-radius: 12px 0px 0px 12px;
+}
+
+.bar-group-extra {
+  font-size: 20px;
+  line-height: 24px;
+  color: rgba(60, 56, 54, 1);
+}
+
+.fix-spacing {
+  /* just centers the two elements in the center which aren't homogeneous */
+  margin-left: 8px;
+}
+
+.icon {
+  font-size: 20px;
+  line-height: 20px;
+  padding-right: 8px;
+  padding-left: 8px;
+  font-weight: bold;
+}
+
+.weather.temp {
+  padding-right: 16px;
+}
+
+.weather.icon {
+  font-size: 24px;
+  line-height: 12px;
+  padding-left: 0px;
+  font-weight: bolder;
+}
+
+.date {
+  font-size: 18px;
+  line-height: 18px;
+}
+
+/* .memory {
+  color: #fff;
+}
+
+.cpu {
+  color: #fff;
+} */
+
+/* .cpu.usage-10 {
+  color: #00ff00;
+}
+
+.cpu.usage-20 {
+  color: #ff0000;
+} */

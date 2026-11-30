@@ -206,10 +206,16 @@ jobs:
       - name: Create MSI installer
         run: |
           $target = "${{matrix.target}}"
+          # Actual crate version drives the MSI ProductVersion (and upgrades).
           $version = ($(cargo pkgid hitokage) -split '#')[1]
-          candle wix\main.wxs wix\gtk.wxs -dVersion="$version" -dCargoTargetBinDir="target\$target\release\" -o "target\wix\"
+          $sha = "${{ github.sha }}".Substring(0, 8)
+          # Semver prerelease label for display only (file name + Add/Remove Programs).
+          # MSI ProductVersion is numeric-only, so the -nightly-<sha> tag cannot live
+          # there; same-version nightlies are replaced via AllowSameVersionUpgrades.
+          $displayVersion = "$version-nightly-$sha"
+          candle wix\main.wxs wix\gtk.wxs -dVersion="$version" -dDisplayVersion="$displayVersion" -dCargoTargetBinDir="target\$target\release\" -o "target\wix\"
           Copy-Item "target\$target\release\bin\*.dll" -Destination "target\wix"
-          light -b "target\wix" -ext WixUIExtension -out "target\wix\hitokage-$version-$target.msi" ".\target\wix\main.wixobj" ".\target\wix\gtk.wixobj"
+          light -b "target\wix" -ext WixUIExtension -out "target\wix\hitokage-$displayVersion-$target.msi" ".\target\wix\main.wixobj" ".\target\wix\gtk.wixobj"
         shell: powershell
 
       - name: Upload the built artifacts

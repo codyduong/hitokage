@@ -6,6 +6,7 @@ authors = ["Cody Duong <cody.qd@gmail.com>"]
 
 [dependencies]
 dirs = { workspace = true }
+hitokage-ipc = { workspace = true }
 anyhow = { workspace = true }
 log = { workspace = true }
 simple_logger = { workspace = true }

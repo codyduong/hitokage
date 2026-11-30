@@ -56,6 +56,10 @@
     <?define PlatformProgramFilesFolder = "ProgramFilesFolder" ?>
 <?endif ?>
 
+<?ifndef DisplayVersion ?>
+    <?define DisplayVersion = "$(var.Version)" ?>
+<?endif ?>
+
 <Wix xmlns='http://schemas.microsoft.com/wix/2006/wi'>
 
     <Product
@@ -80,7 +84,12 @@
 
         <MajorUpgrade
             Schedule='afterInstallInitialize'
+            AllowSameVersionUpgrades='yes'
             DowngradeErrorMessage='A newer version of [ProductName] is already installed. Setup will now exit.'/>
+
+        <!-- Full semver label (incl. nightly prerelease tag) shown in Add/Remove Programs;
+             the numeric ProductVersion above is what drives upgrade detection. -->
+        <Property Id='ARPCOMMENTS' Value='hitokage $(var.DisplayVersion)'/>
 
         <Media Id='1' Cabinet='media1.cab' EmbedCab='yes' DiskPrompt='CD-ROM #1'/>
         <Property Id='DiskPrompt' Value='hitokage Installation'/>
@@ -121,6 +130,14 @@
                                 Source='$(var.CargoTargetBinDir)\hitokage.exe'
                                 KeyPath='yes'/>
                         </Component>
+                        <Component Id='binary1' Guid='*'>
+                            <File
+                                Id='exe1'
+                                Name='hitokagec.exe'
+                                DiskId='1'
+                                Source='$(var.CargoTargetBinDir)\hitokagec.exe'
+                                KeyPath='yes'/>
+                        </Component>
                     </Directory>
                 </Directory>
             </Directory>
@@ -142,6 +159,7 @@
             <ComponentRef Id='License'/>
             
             <ComponentRef Id='binary0'/>
+            <ComponentRef Id='binary1'/>
 
             <ComponentGroupRef Id="GtkDependencies" />
 

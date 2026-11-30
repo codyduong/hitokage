@@ -1,7 +1,7 @@
 use crate::{App, LuaCoroutineMessage};
 use bon::bon;
 use gtk4::{style_context_add_provider_for_display, style_context_remove_provider_for_display, ApplicationWindow};
-use hitokage_core::{event::CONFIG_UPDATE, win_utils};
+use hitokage_core::event::CONFIG_UPDATE;
 use mlua::LuaSerdeExt;
 use relm4::ComponentSender;
 use std::{
@@ -9,16 +9,23 @@ use std::{
   io::Read,
   path::PathBuf,
   sync::{
-    atomic::{AtomicBool, AtomicU32, Ordering},
+    atomic::{AtomicBool, Ordering},
     mpsc::Sender,
-    Arc, Mutex,
+    Arc, Condvar, Mutex,
   },
   thread,
   time::{Duration, Instant},
 };
-use windows::Win32::Foundation::CloseHandle;
-use windows::Win32::Foundation::HANDLE;
-use windows::Win32::System::Threading::{OpenThread, TerminateThread, THREAD_TERMINATE};
+
+#[derive(Clone)]
+pub(crate) struct RuntimeHandle {
+  cancel: Arc<AtomicBool>,
+  done: Arc<(Mutex<bool>, Condvar)>,
+}
+
+pub(crate) type CancelSlot = Arc<Mutex<Option<RuntimeHandle>>>;
+
+const PREV_EXIT_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub fn load_content(path: Option<PathBuf>) -> String {
   let mut contents = String::new();
@@ -34,12 +41,14 @@ pub fn load_content(path: Option<PathBuf>) -> String {
   prepend.to_owned() + "\n" + &contents + "\n" + append
 }
 
+const CANCEL_MESSAGE: &str = "hitokage: lua runtime cancelled";
+
 #[derive(Clone)]
 pub(crate) struct LuaRuntime {
   lua: mlua::Lua,
   sender: ComponentSender<App>,
   file_path: PathBuf,
-  lua_thread_id: Arc<AtomicU32>,
+  cancel_current: CancelSlot,
   preventer_called: Arc<AtomicBool>,
   is_stopped: Arc<AtomicBool>,
   file_last_checked_at: Arc<Mutex<Instant>>,
@@ -54,7 +63,7 @@ impl LuaRuntime {
     lua: mlua::Lua,
     sender: ComponentSender<App>,
     file_path: PathBuf,
-    lua_thread_id: Arc<AtomicU32>,
+    cancel_current: CancelSlot,
     preventer_called: Arc<AtomicBool>,
     is_stopped: Arc<AtomicBool>,
     file_last_checked_at: Arc<Mutex<Instant>>,
@@ -64,7 +73,7 @@ impl LuaRuntime {
       lua,
       sender,
       file_path,
-      lua_thread_id,
+      cancel_current,
       preventer_called,
       is_stopped,
       file_last_checked_at,
@@ -74,19 +83,39 @@ impl LuaRuntime {
 
   pub(crate) fn start_runtime(self) {
     thread::spawn(move || -> anyhow::Result<(), mlua::Error> {
-      terminate_thread(&self.lua_thread_id);
+      let cancel = Arc::new(AtomicBool::new(false));
+      let done = Arc::new((Mutex::new(false), Condvar::new()));
+      let handle = RuntimeHandle {
+        cancel: Arc::clone(&cancel),
+        done: Arc::clone(&done),
+      };
 
-      let lua = hitokage_lua::make(self.lua, self.sender.clone()).unwrap();
+      let prev = self.cancel_current.lock().unwrap().replace(handle);
+      if let Some(prev) = prev {
+        prev.cancel.store(true, Ordering::SeqCst);
 
-      self
-        .lua_thread_id
-        .store(win_utils::get_current_thread_id(), Ordering::SeqCst);
+        let (lock, cvar) = &*prev.done;
+        let mut finished = lock.lock().unwrap();
+        while !*finished {
+          let (guard, timeout) = cvar.wait_timeout(finished, PREV_EXIT_TIMEOUT).unwrap();
+          finished = guard;
+          if timeout.timed_out() {
+            log::error!("Previous lua runtime did not exit within timeout; proceeding anyway");
+            break;
+          }
+        }
+      }
+
+      let lua = hitokage_lua::make(self.lua.clone(), self.sender.clone()).unwrap();
 
       let globals = lua.globals();
 
-      let preventer_fn = lua.create_function(move |_, ()| {
-        self.preventer_called.store(true, Ordering::SeqCst);
-        Ok(())
+      let preventer_fn = lua.create_function({
+        let preventer_called = Arc::clone(&self.preventer_called);
+        move |_, ()| {
+          preventer_called.store(true, Ordering::SeqCst);
+          Ok(())
+        }
       })?;
 
       globals.set("_not_deadlocked", preventer_fn)?;
@@ -110,18 +139,17 @@ impl LuaRuntime {
         })
         .expect("Failed to create a lua thread");
 
-      let tx_clone = self.tx.clone();
-
       // file-watcher is injected through a hook to ensure we are polling it through other means as well
       coroutine.set_hook(mlua::HookTriggers::new().every_nth_instruction(500), {
         let file_last_checked_at = Arc::clone(&self.file_last_checked_at);
+        let cancel = Arc::clone(&cancel);
+        let tx_clone = self.tx.clone();
         move |lua, _| {
-          let valid_status = match lua.current_thread().status() {
-            mlua::ThreadStatus::Resumable => true,
-            mlua::ThreadStatus::Finished => false,
-            mlua::ThreadStatus::Running => false,
-            mlua::ThreadStatus::Error => false,
-          };
+          if cancel.load(Ordering::SeqCst) {
+            return Err(mlua::Error::runtime(CANCEL_MESSAGE));
+          }
+
+          let valid_status = matches!(lua.current_thread().status(), mlua::ThreadStatus::Resumable);
           let mut guard = file_last_checked_at.lock().unwrap();
           // skip if we havent passed enough time, or we aren't invalid status
           // @codyduong this is super fragile, we can double run this on accident, instead use a different method to check
@@ -135,10 +163,10 @@ impl LuaRuntime {
             *update_guard = false;
             drop(update_guard);
 
-            lua.remove_hook();
-
-            // safe reload not possible!
-            tx_clone.send(false).unwrap();
+            // reload not possible, force runtime CANCEL_MESSAGE
+            cancel.store(true, Ordering::SeqCst);
+            let _ = tx_clone.send(false);
+            return Err(mlua::Error::runtime(CANCEL_MESSAGE));
           }
 
           *guard = Instant::now();
@@ -148,7 +176,11 @@ impl LuaRuntime {
         }
       });
 
-      loop {
+      let result = loop {
+        if cancel.load(Ordering::SeqCst) {
+          break Ok(());
+        }
+
         let time = Instant::now();
         match coroutine.resume::<mlua::Value>(()) {
           Ok(value) => match value {
@@ -199,6 +231,11 @@ impl LuaRuntime {
             break Ok(());
           }
           Err(err) => {
+            // A cancel abort surfaces here as the runtime error we raised in the hook.
+            // Exit quietly and leave is_stopped alone -- main owns restarting us.
+            if cancel.load(Ordering::SeqCst) {
+              break Ok(());
+            }
             log::error!("Lua error: {:?}", err);
             self.is_stopped.store(true, Ordering::SeqCst);
             break Err(err);
@@ -207,7 +244,26 @@ impl LuaRuntime {
         if time.elapsed() <= Duration::from_millis(100) {
           std::thread::sleep(Duration::from_millis(100) - time.elapsed())
         }
+      };
+
+      // Relinquish the active slot if we still own it (a newer runtime may have already
+      // claimed it, in which case leave its handle untouched).
+      {
+        let mut slot = self.cancel_current.lock().unwrap();
+        if slot
+          .as_ref()
+          .is_some_and(|current| Arc::ptr_eq(&current.cancel, &cancel))
+        {
+          *slot = None;
+        }
       }
+
+      // Signal any runtime waiting on us that we have fully exited and released the VM.
+      let (lock, cvar) = &*done;
+      *lock.lock().unwrap() = true;
+      cvar.notify_all();
+
+      result
     });
   }
 }
@@ -253,33 +309,6 @@ pub(crate) fn create_watcher_handle(
       std::thread::sleep(Duration::from_millis(100));
     }
   })
-}
-
-fn terminate_thread(id_arc: &Arc<AtomicU32>) {
-  let id_guard = id_arc.load(Ordering::SeqCst);
-  if id_guard != 0 {
-    log::debug!("Attempting to terminate lua thread with id: {:?}", id_guard);
-    unsafe {
-      let handle = OpenThread(THREAD_TERMINATE, false, id_guard).unwrap();
-
-      if handle != HANDLE(0) {
-        let result = TerminateThread(handle, 1);
-
-        if let Err(result) = result {
-          // let error_code = windows::Win32::Foundation::GetLastError();
-          log::error!("Failed to terminate thread: {:?}", result);
-        } else {
-          log::debug!("Successfully terminated thread");
-        }
-
-        let _ = CloseHandle(handle);
-      } else {
-        let error_code = windows::Win32::Foundation::GetLastError();
-        log::error!("Failed to open thread handle: {:?}", error_code);
-      }
-    }
-  }
-  id_arc.store(0, Ordering::SeqCst);
 }
 
 pub fn reload_css_provider(
