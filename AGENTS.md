@@ -74,11 +74,31 @@ Anything touching `hitokage`, `hitokage-core` or `hitokage-lua` needs the GTK to
 
 ### Verifying a change on the real bar
 
-Build the whole workspace, then drive a real instance through `hitokagec` with the config
-pointed at an example (PowerShell):
+Run the smoke test. It builds, then drives a real bar through `hitokagec` (start, `status`,
+`reload` N times, `status`, `stop`) against each example and fails on a dead instance, a panic
+in the bar's stderr, or `panic`/`fatal` in `hitokagec log`:
+
+```sh
+mise run smoke               # 3 reloads, examples/minimal and examples/testbench
+mise run smoke 5 minimal     # [reloads] [example...]
+```
+
+Without mise, build with `cargo build -p hitokage -p hitokagec` and run
+`bash scripts/smoke.sh` from Git Bash. The bar's output for each example is kept in
+`target/smoke/<example>.log`.
+
+The smoke bar runs as instance `smoke` (`HITOKAGE_INSTANCE`, see "Environment variables"), so
+it never reaches your daily bar's control pipe or its komorebi events. The screen, the reserved
+work area and komorebi are still shared by every bar on the machine, so the script first takes
+the machine's single test slot, `%LOCALAPPDATA%\hitokage\test-slot.lock`. A second run does not
+wait: it exits with an error naming the PID that holds the slot. A slot left by a dead process is
+reclaimed.
+
+To drive a bar by hand, pick your own instance name and keep the same variable for every
+`hitokagec` call. This does not take the test slot (PowerShell):
 
 ```powershell
-cargo build
+$env:HITOKAGE_INSTANCE = "dev"
 $env:HITOKAGE_CONFIG_HOME = "examples/minimal"   # or examples/testbench
 target/debug/hitokagec --verbose start
 target/debug/hitokagec status
@@ -88,11 +108,9 @@ target/debug/hitokagec stop
 ```
 
 `hitokagec` launches the `hitokage.exe` next to itself, so this tests your build. `--verbose`
-explicitly keeps the bar's stdout and stderr on your terminal; without it the bar is started
-detached and its stderr may not reach you. Watch stderr: a panic on a worker thread reaches
-only stderr, not `hitokagec log`. Run one bar per
-machine at a time: a second instance cannot open the control pipe, so `hitokagec` keeps
-driving the first one.
+keeps the bar's stdout and stderr on your terminal; without it the bar is started detached and
+its stderr may not reach you. Watch stderr: a panic on a worker thread reaches only stderr, not
+`hitokagec log`.
 
 ## Configuration resolution
 
@@ -212,7 +230,8 @@ is installed. It is optional for contributors; commits without it simply carry n
   agent's build.
 - Dependency bumps happen on one branch at a time. Resolve `Cargo.lock` conflicts by taking the
   base version and re-running `cargo update -p <crate>`; never hand-merge it.
-- Live tests on the real bar are one at a time per machine (see "Verifying a change").
+- Live tests on the real bar are one at a time per machine: `scripts/smoke.sh` takes the test
+  slot (see "Verifying a change"). Drive a bar by hand only under your own `HITOKAGE_INSTANCE`.
 
 ## Known TODOs
 
