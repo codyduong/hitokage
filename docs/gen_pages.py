@@ -148,62 +148,115 @@ def register_link(view: str, path: str) -> None:
 
 
 def process_view(view: str) -> str:
-    # Handle optional type with `?`
-    if view.endswith('?'):
-        base_type: str = view[:-1].strip()
-        return f'{process_view(base_type)}<a href="{links['nil']}">?</a>'
+    """Render a LuaLS type view as HTML, linking every type name in it."""
+    view = view.strip()
 
-    # Handle unions (split by | and process each part)
-    if "|" in view:
-        parts = re.split(r'(\s*\|\s*)', view)  # Preserve spacers
-        return ''.join(process_view(part) if part.strip() != '|' else part for part in parts)
-    
-    # Handle generic types (e.g., table<number, string>)
-    generic_match = re.match(r'(\w+)\s*<(.+)>', view)
+    # Unions first, but only `|` outside brackets: `table<K, A|B>`, `(A|B)?` and
+    # `fun(x: A|B)` keep their inner unions whole.
+    members = split_top_level(view, "|")
+    if len(members) > 1:
+        return "|".join(process_view(member) for member in members)
+
+    if view.endswith("?"):
+        return f'{process_view(view[:-1])}<a href="{links['nil']}">?</a>'
+
+    if view.endswith("[]"):
+        return f"{process_view(view[:-2])}[]"
+
+    if view.startswith("...") and len(view) > 3:
+        return f"...{process_view(view[3:])}"
+
+    # A parenthesised type, e.g. the `(A|B)` of `(A|B)?`.
+    if view.startswith("(") and closing_bracket(view, 0) == len(view) - 1:
+        return f"({process_view(view[1:-1])})"
+
+    # Function types: `fun(name: A, ...: B):R1, R2`.
+    if view.startswith("fun("):
+        close = closing_bracket(view, 3)
+        args = view[4:close].strip()
+        rendered_args = ", ".join(process_param(arg) for arg in split_top_level(args, ",")) if args else ""
+        rest = view[close + 1 :].strip()
+        returns = ""
+        if rest.startswith(":"):
+            returns = ":" + ", ".join(process_view(ret) for ret in split_top_level(rest[1:], ","))
+        return f"fun({rendered_args}){returns}"
+
+    # Generic types, e.g. `table<number, string>`.
+    generic_match = re.fullmatch(r"(\w+)<(.+)>", view)
     if generic_match:
         base_type = generic_match.group(1)
-        args = generic_match.group(2)
         if base_type not in links:
             raise ValueError(f"Unknown type: {base_type}")
-        # Process the base type and arguments
-        linked_base = f"[{base_type}]({links[base_type]})"
-        linked_args = ', '.join(process_view(arg.strip()) for arg in split_generics(args))
-        return f"{linked_base}<{linked_args}>"
-    
+        linked_args = ", ".join(process_view(arg) for arg in split_top_level(generic_match.group(2), ","))
+        return f'<a href="{links[base_type]}">{base_type}</a>&lt;{linked_args}&gt;'
+
     # Handle string literals wrapped in single quotes
-    if re.fullmatch(r"'[^']*'", view.strip()):
+    if re.fullmatch(r"'[^']*'", view):
         return f"""<a href="{links['string']}">{view}</a>"""
-    
+
     # Handle number literals
-    if re.fullmatch(r'\d+', view.strip()):
+    if re.fullmatch(r"\d+", view):
         return f"""<a href="{links['number']}">{view}</a>"""
-    
+
     # Handle primitive/custom types
-    view = view.strip()
     if view in links:
         return f'<a href="{links[view]}">{view}</a>'
-    
-    return (f"{view}")
-    raise ValueError(f"Unknown type: {view}")
 
-def split_generics(args: str) -> list[str]:
-    """Split generic arguments considering nested generics."""
+    return html.escape(view, quote=False)
+
+
+def process_param(param: str) -> str:
+    """Render one `fun(...)` parameter: `name: type`, `...: type`, `...type` or a bare type."""
+    name_match = re.fullmatch(r"(\.\.\.|\w+)\s*:\s*(.+)", param.strip())
+    if name_match:
+        return f"{name_match.group(1)}: {process_view(name_match.group(2))}"
+    return process_view(param)
+
+
+BRACKETS = {"(": ")", "<": ">", "[": "]", "{": "}"}
+
+
+def split_top_level(text: str, separator: str) -> list[str]:
+    """Split on `separator` where it is outside brackets and quotes."""
     depth = 0
-    result: list[str] = []
-    current: list[str] = []
-    for char in args:
-        if char == ',' and depth == 0:
-            result.append(''.join(current).strip())
-            current = []
-        else:
-            if char == '<':
-                depth += 1
-            elif char == '>':
-                depth -= 1
-            current.append(char)
-    if current:
-        result.append(''.join(current).strip())
-    return result
+    quote: Optional[str] = None
+    parts: list[str] = []
+    start = 0
+    for i, char in enumerate(text):
+        if quote:
+            if char == quote:
+                quote = None
+        elif char in "'\"`":
+            quote = char
+        elif char in BRACKETS:
+            depth += 1
+        elif char in BRACKETS.values():
+            depth -= 1
+        elif char == separator and depth == 0:
+            parts.append(text[start:i].strip())
+            start = i + 1
+    parts.append(text[start:].strip())
+    return parts
+
+
+def closing_bracket(text: str, open_index: int) -> int:
+    """Index of the bracket that closes the one at `open_index`, or -1."""
+    depth = 0
+    quote: Optional[str] = None
+    for i in range(open_index, len(text)):
+        char = text[i]
+        if quote:
+            if char == quote:
+                quote = None
+        elif char in "'\"`":
+            quote = char
+        elif char in BRACKETS:
+            depth += 1
+        elif char in BRACKETS.values():
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
 
 
 def proccess_rawdesc(text: str) -> str:
