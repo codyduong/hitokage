@@ -11,9 +11,11 @@ notify = "6.1.1"
 dirs = { workspace = true }
 hitokage-core = { path = "../hitokage-core/" }
 hitokage-lua = { path = "../hitokage-lua/" }
+hitokage-ipc = { workspace = true }
+interprocess = { workspace = true }
 anyhow = { workspace = true }
 log = { workspace = true }
-simple_logger = { workspace = true }
+clap = { workspace = true }
 gdk4 = { workspace = true }
 gdk4-win32 = { workspace = true }
 glib = { workspace = true }
@@ -42,3 +44,8 @@ features = [
 
 [features]
 development = []
+
+[build-dependencies]
+# Used by build.rs to locate the GTK runtime (its bin dir) the same way the gtk4
+# crates do, so its DLLs can be copied next to the built executable on Windows.
+pkg-config = "0.3"

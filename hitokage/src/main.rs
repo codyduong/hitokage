@@ -1,3 +1,4 @@
+use clap::Parser;
 use config::{reload_css_provider, LuaRuntime};
 use gtk4::prelude::*;
 use hitokage_core::components;
@@ -8,7 +9,6 @@ use hitokage_core::event::{CONFIG_UPDATE, EVENT, LUA_ACTION_REQUESTS, NEW_EVENT,
 use hitokage_core::get_hitokage_asset;
 use hitokage_core::structs::lua_action::LuaActionRequest;
 use hitokage_core::structs::system::SystemWrapper;
-use log::LevelFilter;
 use notify::Watcher;
 use notify_debouncer_full::new_debouncer;
 use relm4::component::Controller;
@@ -16,8 +16,9 @@ use relm4::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::Mutex;
 use std::sync::{Arc, Condvar};
@@ -28,6 +29,8 @@ use windows::Win32::System::Console::{GenerateConsoleCtrlEvent, CTRL_C_EVENT};
 use windows::Win32::UI::HiDpi::{SetProcessDpiAwareness, PROCESS_PER_MONITOR_DPI_AWARE};
 use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_TOOLWINDOW};
 mod config;
+mod control;
+mod logbuf;
 mod socket;
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -35,6 +38,20 @@ enum LuaCoroutineMessage {
   Suspend,
   Reload,
 }
+
+enum ReloadSource {
+  File(notify_debouncer_full::DebounceEventResult),
+  Manual,
+}
+
+#[derive(Parser)]
+#[command(
+  name = "hitokage",
+  version,
+  about = "The hitokage status bar. Configured via environment variables; control it with hitokagec.",
+  after_help = "hitokage takes no commands. Use hitokagec for control (e.g. `hitokagec status`, `hitokagec stop`)."
+)]
+struct Cli {}
 
 struct App {
   // lua: mlua::Lua, // TODO @codyduong, reevaluate after mlua0.10.0 is stable
@@ -46,6 +63,11 @@ struct App {
   system: SystemWrapper,
   is_destroyed_condvar: Arc<(Mutex<bool>, Condvar)>,
   bars_destroyed_condvar: Arc<(Mutex<usize>, Condvar)>, // the number of bars that have destroyed
+
+  watch_enabled: Arc<AtomicBool>,
+  reload_tx: Sender<ReloadSource>,
+  css_file_path: PathBuf,
+  css_provider: Rc<RefCell<gtk4::CssProvider>>,
 
   // keep alive for lifetime of app
   _debouncer: notify_debouncer_full::Debouncer<notify::ReadDirectoryChangesWatcher, notify_debouncer_full::FileIdMap>,
@@ -104,7 +126,7 @@ impl Component for App {
     log::info!("attempting to load lua styles.css at: {}", css_file_path.display());
 
     let preventer_called = Arc::new(AtomicBool::new(false));
-    let lua_thread_id = Arc::new(AtomicU32::new(0));
+    let cancel_current: config::CancelSlot = Arc::new(Mutex::new(None));
     let file_last_checked_at = Arc::new(Mutex::new(Instant::now())); // when did we last check for a config update through any means?
 
     // these names suck, these are for sending to create a new luahandle for forceful termination
@@ -116,7 +138,7 @@ impl Component for App {
       .lua(lua.clone())
       .sender(sender.clone())
       .file_path(lua_file_path.clone())
-      .lua_thread_id(lua_thread_id.clone())
+      .cancel_current(cancel_current.clone())
       .preventer_called(preventer_called.clone())
       .is_stopped(is_stopped.clone())
       .file_last_checked_at(file_last_checked_at.clone())
@@ -138,19 +160,52 @@ impl Component for App {
       .watch(&lua_file_path, notify::RecursiveMode::NonRecursive)
       .unwrap();
 
+    let watch_enabled = Arc::new(AtomicBool::new(std::env::var_os("HITOKAGE_NO_WATCH").is_none()));
+
+    let (reload_tx, reload_rx) = channel::<ReloadSource>();
+
+    {
+      let reload_tx = reload_tx.clone();
+      thread::spawn(move || {
+        for event in rx {
+          if reload_tx.send(ReloadSource::File(event)).is_err() {
+            break;
+          }
+        }
+      });
+    }
+
     let is_destroyed_condvar = Arc::new((Mutex::new(false), Condvar::new()));
     let is_destroyed_condvar_2 = Arc::clone(&is_destroyed_condvar);
 
     {
       let sender = sender.clone();
+      let watch_enabled = Arc::clone(&watch_enabled);
 
       let _filewatcher_handle = thread::spawn(move || {
         loop {
-          match rx.recv() {
-            Ok(event) => match event {
-              Ok(e) => {
-                log::info!("File update: {:?}", e);
+          match reload_rx.recv() {
+            Ok(source) => {
+              match &source {
+                ReloadSource::File(Ok(e)) => {
+                  if !watch_enabled.load(Ordering::SeqCst) {
+                    log::debug!("Ignoring config change; hot-reload watching is disabled");
+                    thread::sleep(Duration::from_millis(100));
+                    continue;
+                  }
+                  log::info!("File update: {:?}", e);
+                }
+                ReloadSource::File(Err(e)) => {
+                  log::error!("Watch error: {:?}", e);
+                  thread::sleep(Duration::from_millis(100));
+                  continue;
+                }
+                ReloadSource::Manual => {
+                  log::info!("Manual reload requested via hitokagec");
+                }
+              }
 
+              {
                 sender.input(AppMsg::DestroyActual);
 
                 let (lock, cvar) = &*is_destroyed_condvar_2;
@@ -198,10 +253,7 @@ impl Component for App {
                   is_stopped.store(false, Ordering::SeqCst);
                 }
               }
-              Err(e) => {
-                log::error!("Watch error: {:?}", e);
-              }
-            },
+            }
             Err(e) => {
               log::error!("Receive error: {:?}", e);
               break;
@@ -226,11 +278,16 @@ impl Component for App {
       let root = root.clone();
       let css_file_path = css_file_path.clone();
       let old_provider = Rc::clone(&old_provider);
+      let watch_enabled = Arc::clone(&watch_enabled);
 
       glib::source::timeout_add_local_full(Duration::from_millis(50), glib::Priority::DEFAULT_IDLE, move || {
         match css_watcher_rx.try_recv() {
           Ok(result) => match result {
             Ok(_) => {
+              if !watch_enabled.load(Ordering::SeqCst) {
+                log::debug!("Ignoring styles.css change; hot-reload watching is disabled");
+                return glib::ControlFlow::Continue;
+              }
               let mut old_provider = old_provider.borrow_mut();
               log::info!("Reloading styles.css");
               *old_provider = reload_css_provider(&root, &css_file_path, &old_provider);
@@ -266,6 +323,10 @@ impl Component for App {
       log::debug!("No komorebi connection created");
     }
 
+    if let Err(err) = control::start(sender.input_sender().clone()) {
+      log::warn!("Failed to start hitokagec control socket: {err}");
+    }
+
     let model = App {
       // lua,
       bars: Vec::new(),
@@ -275,6 +336,10 @@ impl Component for App {
       system: SystemWrapper::default(),
       is_destroyed_condvar,
       bars_destroyed_condvar: Arc::new((Mutex::new(0), Condvar::new())),
+      watch_enabled,
+      reload_tx,
+      css_file_path: css_file_path.clone(),
+      css_provider: Rc::clone(&old_provider),
       _debouncer: debouncer,
       _css_debouncer: css_debouncer,
       _tx_lua: tx_lua,
@@ -344,14 +409,18 @@ impl Component for App {
         let mut weather_station_lock = self.weather_station.lock().unwrap();
         if let Some(weather_station) = &*weather_station_lock {
           log::debug!("Sending existing weather station");
-          tx.send(weather_station.clone()).unwrap();
+          if tx.send(weather_station.clone()).is_err() {
+            log::debug!("Weather station requester dropped before receiving");
+          }
         } else {
           log::debug!("Creating new weather station");
           let weather_station = WeatherStation::new(
             config.expect("There was no existing weather station and we did not provide props for a new one"),
           );
           *weather_station_lock = Some(weather_station.clone());
-          tx.send(weather_station).unwrap();
+          if tx.send(weather_station).is_err() {
+            log::debug!("Weather station requester dropped before receiving");
+          }
         }
         self
           .weather_station_count
@@ -371,7 +440,9 @@ impl Component for App {
       }
       AppMsg::RequestSystem(tx) => {
         log::debug!("Requesting system");
-        tx.send(self.system.clone()).unwrap();
+        if tx.send(self.system.clone()).is_err() {
+          log::debug!("System requester dropped before receiving");
+        }
       }
       AppMsg::RequestLuaAction(id, args, f) => {
         log::debug!("Requested lua in component");
@@ -409,6 +480,38 @@ impl Component for App {
 
         cvar.notify_one();
       }
+      AppMsg::ControlReload => {
+        if self.reload_tx.send(ReloadSource::Manual).is_err() {
+          log::error!("Failed to dispatch manual reload; reload channel is closed");
+        }
+        let mut provider = self.css_provider.borrow_mut();
+        *provider = reload_css_provider(root, &self.css_file_path, &provider);
+      }
+      AppMsg::ControlSetWatch(enabled) => {
+        self.watch_enabled.store(enabled, Ordering::SeqCst);
+        log::info!("Hot-reload watching {}", if enabled { "enabled" } else { "disabled" });
+      }
+      AppMsg::ControlStatus(tx) => {
+        let status = hitokage_ipc::Status {
+          pid: std::process::id(),
+          config_dir: hitokage_ipc::config::config_dir().display().to_string(),
+          komorebi_connected: socket::KOMOREBI_CONNECTED.load(Ordering::SeqCst),
+          watch_enabled: self.watch_enabled.load(Ordering::SeqCst),
+          bar_count: self.bars.len(),
+        };
+        if tx.send(status).is_err() {
+          log::debug!("hitokagec disconnected before receiving status");
+        }
+      }
+      AppMsg::ControlStop => {
+        log::info!("Received stop from hitokagec");
+        // destroy bars first so SHAppBarMessage space is released before exit
+        for bar in self.bars.drain(..) {
+          bar.widget().destroy();
+          drop(bar);
+        }
+        relm4::main_application().quit();
+      }
       AppMsg::NoOp => {}
     }
   }
@@ -419,10 +522,20 @@ impl Component for App {
 }
 
 fn main() {
-  simple_logger::SimpleLogger::new()
-    .with_module_level("handlebars", LevelFilter::Warn)
-    .init()
-    .unwrap();
+  if let Err(err) = Cli::try_parse() {
+    use clap::error::ErrorKind;
+    if matches!(err.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) {
+      err.exit();
+    }
+    let args = std::env::args().skip(1).collect::<Vec<_>>().join(" ");
+    eprintln!("hitokage: '{args}' is not a hitokage command.");
+    eprintln!("Did you mean `hitokagec {args}`? hitokage takes no commands; use hitokagec for control.");
+    std::process::exit(2);
+  }
+
+  logbuf::init();
+
+  install_panic_hook();
 
   unsafe {
     SetProcessDpiAwareness(PROCESS_PER_MONITOR_DPI_AWARE).expect("Failed to set process DPI awareness");
@@ -468,4 +581,17 @@ fn main() {
 
 fn cleanup() {
   socket::shutdown().expect("Failed to shutdown komorebi socket");
+}
+
+// A panic on any thread (e.g. a relm4 component task) otherwise leaves the process alive but
+// unresponsive, since the bar windows and control socket outlive the dropped component. Take the
+// whole process down so a dead instance can never masquerade as a controllable one.
+fn install_panic_hook() {
+  let default_hook = std::panic::take_hook();
+  std::panic::set_hook(Box::new(move |info| {
+    log::error!("fatal panic, shutting down: {info}");
+    default_hook(info);
+    let _ = std::panic::catch_unwind(cleanup);
+    std::process::exit(101);
+  }));
 }

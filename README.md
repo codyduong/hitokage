@@ -93,6 +93,34 @@ end
 
 __<a name="css-footnote">1</a>__: [gtk4 css supported properties](https://docs.gtk.org/gtk4/css-properties.html)
 
+## Environment Variables
+
+*hitokage* and *hitokagec* resolve their configuration the same way, and honor the following
+environment variables (cross-platform):
+
+| Variable | Description |
+| --- | --- |
+| `HITOKAGE_CONFIG_HOME` | Overrides the configuration directory (the folder holding `init.lua` and `styles.css`). Defaults to `%USERPROFILE%/.config/hitokage`. |
+| `HITOKAGE_NO_WATCH` | If set, *hitokage* starts with filesystem hot-reload watching disabled (equivalent to `hitokagec start --no-watch`). |
+
+## Controlling hitokage
+
+*hitokage* ships with *hitokagec*, a small command line interface for controlling and configuring
+a running bar. It talks to *hitokage* over a local socket (a named pipe on Windows) that is
+independent of your tiling manager, so it works the same whether or not you use komorebi.
+
+```sh
+hitokagec start            # launch a detached hitokage instance
+hitokagec reload           # reload init.lua and styles.css immediately
+hitokagec status           # print runtime status (pid, config dir, komorebi, ...)
+hitokagec watch off        # toggle filesystem hot-reload at runtime (on|off)
+hitokagec restart          # stop the running instance and start a fresh one
+hitokagec stop             # gracefully shut the running instance down
+hitokagec config path      # print the resolved configuration directory
+```
+
+Run `hitokagec --help` for the full list
+
 ## Installation
 
 Install from [nightly](https://github.com/codyduong/hitokage/releases/nightly) or [latest](https://github.com/codyduong/hitokage/releases/latest) from the [releases page](https://github.com/codyduong/hitokage/releases).
@@ -117,10 +145,14 @@ cargo run --release
 
 Compiling
 
+`cargo install` builds in release and places the binaries in `~/.cargo/bin` (on your PATH).
+Install the bar and the `hitokagec` control CLI:
+
 ```sh
 git clone --depth 1 https://github.com/codyduong/hitokage
 cd hitokage
 cargo install --path hitokage
+cargo install --path hitokagec
 ```
 
 <!--

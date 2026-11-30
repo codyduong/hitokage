@@ -12,7 +12,7 @@ pub trait RelmContainerExtManual: 'static {
 }
 
 pub fn get_hitokage_asset(s: impl Into<String>) -> std::path::PathBuf {
-  let mut base = if cfg!(feature = "development") {
+  if cfg!(feature = "development") {
     let mut path = std::env::current_dir().unwrap();
     path.push(match std::env::var("HITOKAGE_DEV_USE_EXAMPLE") {
       Ok(v) => match v.as_str() {
@@ -33,13 +33,9 @@ pub fn get_hitokage_asset(s: impl Into<String>) -> std::path::PathBuf {
         "./examples/testbench/"
       }
     });
+    path.push(s.into());
     path
   } else {
-    let mut path = dirs::home_dir().expect("Could not find home directory");
-    path.push(".config/hitokage/");
-    path
-  };
-
-  base.push(s.into());
-  base
+    hitokage_ipc::config::get_asset(s.into())
+  }
 }

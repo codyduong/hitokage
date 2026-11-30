@@ -1,0 +1,19 @@
+[package]
+name = "hitokagec"
+description = "Command line interface to control and configure a running hitokage instance"
+version = "0.1.0"
+edition = "2021"
+authors = ["Cody Duong <cody.qd@gmail.com>"]
+license = "MIT"
+
+[[bin]]
+name = "hitokagec"
+path = "src/main.rs"
+
+[dependencies]
+hitokage-ipc = { workspace = true }
+clap = { workspace = true }
+clap_complete = "4.5.20"
+interprocess = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }

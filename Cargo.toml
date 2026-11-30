@@ -7,8 +7,10 @@ resolver = "2"
 members = [
   "hitokage",
   "hitokage-core",
+  "hitokage-ipc",
   "hitokage-lua",
   "hitokage-macros",
+  "hitokagec",
   "luahelper",
 ]
 
@@ -31,6 +33,9 @@ komorebi-client = { git = "https://github.com/LGUG2Z/komorebi", rev = "b61206636
 win32-display-data = { git = "https://github.com/LGUG2Z/win32-display-data", rev = "dd65e3f22d0521b78fcddde11abc2a3e9dcc32a8" }
 tokio = { version = "1.42.0", features=["full"] }
 bon = "3.3.2"
+clap = { version = "4.5.20", features = ["derive"] }
+interprocess = "2.2.2"
+hitokage-ipc = { path = "hitokage-ipc" }
 
 [workspace.dependencies.windows]
 version = "0.56.0"
