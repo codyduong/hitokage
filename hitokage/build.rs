@@ -23,16 +23,18 @@ fn main() {
 fn copy_gtk_dlls() {
   use std::path::{Path, PathBuf};
 
-  // Locate the GTK prefix via the same pkg-config metadata the `gtk4` crates use,
-  // so the DLL source directory is never hardcoded.
-  let prefix = match pkg_config::get_variable("gtk4", "prefix") {
-    Ok(prefix) => PathBuf::from(prefix),
+  // Locate GTK via the same pkg-config metadata the `gtk4` crates use, so the DLL source
+  // directory is never hardcoded. Use `pcfiledir` (where gtk4.pc really is), not `prefix`:
+  // gvsbuild's .pc files hardcode the prefix they were built at, which is wrong once the
+  // install is moved (e.g. the GTK that mise downloads).
+  let pc_dir = match pkg_config::get_variable("gtk4", "pcfiledir") {
+    Ok(dir) => PathBuf::from(dir),
     Err(e) => {
-      println!("cargo:warning=hitokage: could not resolve the gtk4 prefix via pkg-config ({e}); skipping GTK DLL copy");
+      println!("cargo:warning=hitokage: could not locate gtk4.pc via pkg-config ({e}); skipping GTK DLL copy");
       return;
     }
   };
-  let gtk_bin = prefix.join("bin");
+  let gtk_bin = pc_dir.join("../../bin");
   if !gtk_bin.is_dir() {
     println!(
       "cargo:warning=hitokage: GTK bin directory {} does not exist; skipping GTK DLL copy",
