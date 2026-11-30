@@ -91,8 +91,9 @@ The smoke bar runs as instance `smoke` (`HITOKAGE_INSTANCE`, see "Environment va
 it never reaches your daily bar's control pipe or its komorebi events. The screen, the reserved
 work area and komorebi are still shared by every bar on the machine, so the script first takes
 the machine's single test slot, `%LOCALAPPDATA%\hitokage\test-slot.lock`. A second run does not
-wait: it exits with an error naming the PID that holds the slot. A slot left by a dead process is
-reclaimed.
+wait: it exits with an error naming the PID that holds the slot. A slot whose PID is dead, or that
+has had no PID file for 60 seconds, is reclaimed. The script runs only in Git Bash or MSYS2 bash:
+it reads its Windows PID from `/proc/$$/winpid` and checks the holder's with `tasklist`.
 
 To drive a bar by hand, pick your own instance name and keep the same variable for every
 `hitokagec` call. This does not take the test slot (PowerShell):
