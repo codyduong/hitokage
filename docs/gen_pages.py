@@ -546,13 +546,21 @@ def create_transformer(name: str, matcher: Optional[Callable[[RootItem], bool]],
         #     print(f"Failed to get definition.rawdesc of {item.name}")
         #     return ""
 
+        rawdesc = matched_dfn.rawdesc or ""
+        if matched_dfn.type == "doc.alias":
+            # LuaLS appends its own listing of an alias's literal members to the description
+            # (`Name:` then `| 'a'` lines in a lua block; core/hover/description.lua, buildEnumChunk).
+            # It omits non-literal members, so it can disagree with the view printed below. Keep only
+            # the view.
+            rawdesc = re.sub(rf"\n*```lua\n(?:-- [^\n]*\n)*{re.escape(item.name)}:\n.*?```\s*$", "", rawdesc, flags=re.DOTALL)
+
         result = f"""---
 title: {item.name} | API
 ---
 
 # <code class="hitokage-{type}"></code> {item.name}\n
 
-{proccess_rawdesc(matched_dfn.rawdesc) if matched_dfn.rawdesc else ""}
+{proccess_rawdesc(rawdesc)}
 
 """
         if item.fields and len(item.fields) > 0:
