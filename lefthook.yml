@@ -15,4 +15,4 @@ pre-push:
 commit-msg:
   commands:
     trailers:
-      run: sh scripts/check-commit-trailers.sh {1}
+      run: bash scripts/check-commit-trailers.sh {1}

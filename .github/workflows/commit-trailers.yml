@@ -24,7 +24,7 @@ jobs:
           status=0
           for c in $(git rev-list "$BASE..$HEAD"); do
             git log -1 --format=%B "$c" > "$RUNNER_TEMP/msg"
-            if ! sh scripts/check-commit-trailers.sh "$RUNNER_TEMP/msg"; then
+            if ! bash scripts/check-commit-trailers.sh "$RUNNER_TEMP/msg"; then
               echo "  in commit $(git log -1 --format='%h %s' "$c")"
               status=1
             fi
