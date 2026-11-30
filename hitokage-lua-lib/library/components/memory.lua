@@ -103,9 +103,9 @@ function memory_instance:get_format() end
 function memory_instance:get_format_reactive() end
 
 ---Set the format string
----@param string string
+---@param format string
 ---@return nil
-function memory_instance:set_format(string) end
+function memory_instance:set_format(format) end
 
 --------------------------------------------------------------------------------
 ---Links to MemoryInfo hitokage-core\src\components\memory.rs

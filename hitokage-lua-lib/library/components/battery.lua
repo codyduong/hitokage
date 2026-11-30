@@ -99,9 +99,9 @@ function battery_instance:get_format() end
 function battery_instance:get_format_reactive() end
 
 ---Set the format string
----@param string string
+---@param format string
 ---@return nil
-function battery_instance:set_format(string) end
+function battery_instance:set_format(format) end
 
 --------------------------------------------------------------------------------
 ---Links to BatteryInfo hitokage-core\src\structs\system.rs

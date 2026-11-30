@@ -40,6 +40,6 @@ function label_instance:get_label_reactive() end
 ---
 ---[View gtk4 documentation](https://docs.gtk.org/gtk4/method.Label.set_label.html)
 ---
----@param string string
+---@param label string
 ---@return nil
-function label_instance:set_label(string) end
+function label_instance:set_label(label) end
