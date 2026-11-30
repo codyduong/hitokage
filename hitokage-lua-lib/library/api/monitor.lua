@@ -25,7 +25,7 @@ function monitor.get_all() end
 function monitor.get_primary() end
 
 -------------------------------------------------------------------------------
----Links to 'pub struct MonitorGeometry' in 'hitokage-core\src\lua\monitor.rs'
+---Links to 'pub struct MonitorGeometry' in 'hitokage-core\src\structs\monitor.rs'
 
 ---@class MonitorGeometry
 ---@field x number
@@ -34,7 +34,7 @@ function monitor.get_primary() end
 ---@field height number
 
 -------------------------------------------------------------------------------
----Links to 'pub struct MonitorScaleFactor' in 'hitokage-core\src\lua\monitor.rs'
+---Links to 'pub struct MonitorScaleFactor' in 'hitokage-core\src\structs\monitor.rs'
 
 ---
 ---@class MonitorScaleFactor
@@ -42,7 +42,7 @@ function monitor.get_primary() end
 ---@field y number,
 
 -------------------------------------------------------------------------------
----Links to 'pub struct Monitor' in 'hitokage-core\src\lua\monitor.rs'
+---Links to 'pub struct Monitor' in 'hitokage-core\src\structs\monitor.rs'
 
 ---The return result of
 ---<!--@mkdocs-ignore-next-line-->

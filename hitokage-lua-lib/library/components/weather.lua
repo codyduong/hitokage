@@ -165,7 +165,7 @@ function weather_instance:get_format_reactive() end
 function weather_instance:set_format(string) end
 
 --------------------------------------------------------------------------------
----Links to WeatherForecast in 'hitokage-lua\src\components\weather.rs'
+---Links to WeatherForecast in 'hitokage-core\src\components\weather.rs'
 
 ---@class WeatherForecast
 ---
