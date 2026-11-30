@@ -104,27 +104,30 @@ fn run() -> Result<()> {
     format!("config dir resolved to {}", config::config_dir().display()),
   );
 
+  // the started bar inherits HITOKAGE_INSTANCE, so both sides derive the same pipe name
+  let socket = &config::InstanceNames::from_env()?.control_socket;
+
   match cli.command {
-    Commands::Start { no_watch } => start(no_watch, verbose),
-    Commands::Stop => request(IpcCommand::Stop, verbose),
-    Commands::Reload => request(IpcCommand::Reload, verbose),
+    Commands::Start { no_watch } => start(socket, no_watch, verbose),
+    Commands::Stop => request(socket, IpcCommand::Stop, verbose),
+    Commands::Reload => request(socket, IpcCommand::Reload, verbose),
     Commands::Restart { no_watch } => {
-      if client::is_running() {
+      if client::is_running(socket) {
         vlog(verbose, "instance already running; sending stop before restart".into());
-        request(IpcCommand::Stop, verbose)?;
+        request(socket, IpcCommand::Stop, verbose)?;
         // let the old instance release the socket and reserved space first
         std::thread::sleep(std::time::Duration::from_millis(1500));
       }
-      start(no_watch, verbose)
+      start(socket, no_watch, verbose)
     }
-    Commands::Status => request(IpcCommand::Status, verbose),
-    Commands::Watch { state } => request(IpcCommand::Watch(state == Toggle::On), verbose),
+    Commands::Status => request(socket, IpcCommand::Status, verbose),
+    Commands::Watch { state } => request(socket, IpcCommand::Watch(state == Toggle::On), verbose),
     Commands::Config(ConfigCommands::Path) => {
       println!("{}", config::config_dir().display());
       Ok(())
     }
-    Commands::Log { once } => client::stream_log(!once),
-    Commands::Ping => request(IpcCommand::Ping, verbose),
+    Commands::Log { once } => client::stream_log(socket, !once),
+    Commands::Ping => request(socket, IpcCommand::Ping, verbose),
     Commands::Completions { shell } => {
       let mut cmd = Cli::command();
       let name = cmd.get_name().to_string();
@@ -141,15 +144,12 @@ fn vlog(verbose: bool, message: String) {
   }
 }
 
-fn request(command: IpcCommand, verbose: bool) -> Result<()> {
+fn request(socket: &str, command: IpcCommand, verbose: bool) -> Result<()> {
   vlog(
     verbose,
-    format!(
-      "connecting to control socket {} to send {command:?}",
-      hitokage_ipc::SOCKET_NAME
-    ),
+    format!("connecting to control socket {socket} to send {command:?}"),
   );
-  let response = client::send(&command)?;
+  let response = client::send(socket, &command)?;
   vlog(verbose, format!("received {response:?}"));
   match response {
     Response::Ok => Ok(()),
@@ -174,8 +174,8 @@ fn request(command: IpcCommand, verbose: bool) -> Result<()> {
   }
 }
 
-fn start(no_watch: bool, verbose: bool) -> Result<()> {
-  if client::is_running() {
+fn start(socket: &str, no_watch: bool, verbose: bool) -> Result<()> {
+  if client::is_running(socket) {
     bail!("hitokage is already running; use `hitokagec restart` to replace it");
   }
 

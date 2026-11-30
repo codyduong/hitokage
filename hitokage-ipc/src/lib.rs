@@ -6,8 +6,6 @@ pub mod config;
 
 use serde::{Deserialize, Serialize};
 
-pub const SOCKET_NAME: &str = "hitokagec.sock";
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Command {

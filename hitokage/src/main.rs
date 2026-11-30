@@ -9,6 +9,7 @@ use hitokage_core::event::{CONFIG_UPDATE, EVENT, LUA_ACTION_REQUESTS, NEW_EVENT,
 use hitokage_core::get_hitokage_asset;
 use hitokage_core::structs::lua_action::LuaActionRequest;
 use hitokage_core::structs::system::SystemWrapper;
+use hitokage_ipc::config::InstanceNames;
 use notify::Watcher;
 use notify_debouncer_full::new_debouncer;
 use relm4::component::Controller;
@@ -21,6 +22,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::Mutex;
+use std::sync::OnceLock;
 use std::sync::{Arc, Condvar};
 use std::thread;
 use std::time::Duration;
@@ -52,6 +54,13 @@ enum ReloadSource {
   after_help = "hitokage takes no commands. Use hitokagec for control (e.g. `hitokagec status`, `hitokagec stop`)."
 )]
 struct Cli {}
+
+static INSTANCE: OnceLock<InstanceNames> = OnceLock::new();
+
+/// The pipe, komorebi subscriber and app id this instance claims, from `HITOKAGE_INSTANCE`.
+fn instance() -> &'static InstanceNames {
+  INSTANCE.get().expect("instance names are resolved at the top of main")
+}
 
 struct App {
   // lua: mlua::Lua, // TODO @codyduong, reevaluate after mlua0.10.0 is stable
@@ -533,6 +542,13 @@ fn main() {
     std::process::exit(2);
   }
 
+  let instance = INSTANCE.get_or_init(|| {
+    InstanceNames::from_env().unwrap_or_else(|err| {
+      eprintln!("hitokage: {err}");
+      std::process::exit(2);
+    })
+  });
+
   logbuf::init();
 
   unsafe {
@@ -551,7 +567,7 @@ fn main() {
     settings.set_property("gtk-xft-dpi", 300);
   }
 
-  let app = RelmApp::new("com.example.hitokage");
+  let app = RelmApp::new(&instance.app_id);
   let is_stopped = Arc::new(AtomicBool::new(false));
   let lua = mlua::Lua::new();
 

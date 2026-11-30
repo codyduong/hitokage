@@ -3,16 +3,17 @@
 
 use anyhow::Result;
 use hitokage_core::components::app::AppMsg;
-use hitokage_ipc::{Command, Response, SOCKET_NAME};
+use hitokage_ipc::{Command, Response};
 use interprocess::local_socket::prelude::*;
 use interprocess::local_socket::{GenericNamespaced, ListenerOptions, Stream, ToNsName};
 use std::io::{BufRead, BufReader, Write};
 
 pub(crate) fn start(sender: relm4::Sender<AppMsg>) -> Result<std::thread::JoinHandle<()>> {
-  let name = SOCKET_NAME.to_ns_name::<GenericNamespaced>()?;
+  let socket_name = &crate::instance().control_socket;
+  let name = socket_name.as_str().to_ns_name::<GenericNamespaced>()?;
   let listener = ListenerOptions::new().name(name).create_sync()?;
 
-  log::info!("hitokagec control socket listening on {SOCKET_NAME}");
+  log::info!("hitokagec control socket listening on {socket_name}");
 
   Ok(std::thread::spawn(move || {
     for conn in listener.incoming() {

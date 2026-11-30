@@ -4,19 +4,19 @@ use interprocess::local_socket::traits::Stream as _;
 use interprocess::local_socket::{GenericNamespaced, Stream, ToNsName};
 use std::io::{BufRead, BufReader, IsTerminal, Write};
 
-pub fn is_running() -> bool {
-  connect().is_ok()
+pub fn is_running(socket: &str) -> bool {
+  connect(socket).is_ok()
 }
 
-fn connect() -> Result<Stream> {
-  let name = hitokage_ipc::SOCKET_NAME
+fn connect(socket: &str) -> Result<Stream> {
+  let name = socket
     .to_ns_name::<GenericNamespaced>()
     .context("failed to build socket name")?;
-  Stream::connect(name).context("could not connect to hitokage control socket")
+  Stream::connect(name).with_context(|| format!("could not connect to hitokage control socket {socket}"))
 }
 
-pub fn send(command: &Command) -> Result<Response> {
-  let stream = connect().map_err(|e| anyhow!("{e}\n\nIs hitokage running? Start it with `hitokagec start`."))?;
+pub fn send(socket: &str, command: &Command) -> Result<Response> {
+  let stream = connect(socket).map_err(|e| anyhow!("{e}\n\nIs hitokage running? Start it with `hitokagec start`."))?;
   let mut conn = BufReader::new(stream);
 
   let mut payload = serde_json::to_string(command)?;
@@ -38,8 +38,8 @@ pub fn send(command: &Command) -> Result<Response> {
   serde_json::from_str(line.trim()).context("failed to parse response from hitokage")
 }
 
-pub fn stream_log(follow: bool) -> Result<()> {
-  let stream = connect().map_err(|e| anyhow!("{e}\n\nIs hitokage running? Start it with `hitokagec start`."))?;
+pub fn stream_log(socket: &str, follow: bool) -> Result<()> {
+  let stream = connect(socket).map_err(|e| anyhow!("{e}\n\nIs hitokage running? Start it with `hitokagec start`."))?;
   let mut conn = BufReader::new(stream);
 
   let mut payload = serde_json::to_string(&Command::Log { follow })?;
