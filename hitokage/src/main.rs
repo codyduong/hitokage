@@ -457,9 +457,13 @@ impl Component for App {
         log::debug!("Requested lua in component");
         let mut deque = LUA_ACTION_REQUESTS.write();
         if deque.len() == deque.capacity() {
-          panic!("Our requests filled!")
+          log::warn!(
+            "Dropping a Lua action request: all {} queued requests are pending",
+            deque.len()
+          );
+        } else {
+          deque.push_back(LuaActionRequest { id, args, f: Some(f) });
         }
-        deque.push_back(LuaActionRequest { id, args, f: Some(f) });
       }
       AppMsg::DestroyActual => {
         self

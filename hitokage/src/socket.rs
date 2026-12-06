@@ -37,13 +37,12 @@ pub(crate) fn start(
               std::thread::sleep(Duration::from_secs(1));
             }
             KOMOREBI_CONNECTED.store(true, Ordering::SeqCst);
+            continue;
           }
 
-          if let Ok(notification) =
-            // serde_json::from_str::<komorebi_client::Notification>(&String::from_utf8(buffer).unwrap())
-            serde_json::from_str::<EventNotif>(&String::from_utf8(buffer).unwrap())
-          {
-            sender.input(AppMsg::Komorebi(notification));
+          match serde_json::from_slice::<EventNotif>(&buffer) {
+            Ok(notification) => sender.input(AppMsg::Komorebi(notification)),
+            Err(err) => log::warn!("Ignoring a komorebi notification hitokage cannot read: {err}"),
           }
         }
         Err(error) => {
