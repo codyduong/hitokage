@@ -518,12 +518,7 @@ impl Component for App {
       }
       AppMsg::ControlStop => {
         log::info!("Received stop from hitokagec");
-        // destroy bars first so SHAppBarMessage space is released before exit
-        for bar in self.bars.drain(..) {
-          bar.widget().destroy();
-          drop(bar);
-        }
-        relm4::main_application().quit();
+        destroy_bars_and_quit();
       }
       AppMsg::NoOp => {}
     }
@@ -616,4 +611,27 @@ fn cleanup() {
   if let Err(err) = socket::shutdown() {
     log::warn!("Failed to shutdown komorebi socket: {err}");
   }
+}
+
+// Runs on the GTK main loop. Destroying the bar windows sends ABM_REMOVE, so the reserved screen
+// space is released before the application quits.
+fn destroy_bars_and_quit() {
+  for window in gtk::Window::list_toplevels() {
+    if let Ok(window) = window.downcast::<gtk::Window>() {
+      window.destroy();
+    }
+  }
+  relm4::main_application().quit();
+}
+
+// For `stop` once the App's message loop has died: the App's shutdown, which normally calls
+// cleanup(), will not run. If the GTK main loop is wedged too and never quits, end the process
+// before `hitokagec restart` (which waits 1500 ms) starts a new bar beside this one.
+pub(crate) fn stop_without_app() -> ! {
+  log::warn!("Stop requested while the app loop is stopped; ending the process");
+  cleanup();
+  glib::MainContext::default().invoke(destroy_bars_and_quit);
+  thread::sleep(Duration::from_millis(1000));
+  log::error!("The GTK main loop did not quit within 1000 ms; exiting");
+  std::process::exit(1);
 }

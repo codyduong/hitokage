@@ -2,7 +2,6 @@
 //! socket in [`crate::socket`].
 
 use anyhow::Result;
-use gtk4::prelude::*;
 use hitokage_core::components::app::AppMsg;
 use hitokage_ipc::{Command, Response};
 use interprocess::local_socket::prelude::*;
@@ -41,15 +40,15 @@ fn handle(stream: Stream, sender: &relm4::Sender<AppMsg>) -> Result<()> {
 
   match serde_json::from_str::<Command>(line.trim()) {
     Ok(Command::Log { follow }) => stream_log(conn, follow),
-    Ok(command) => {
-      let stop = command == Command::Stop;
-      let response = dispatch(command, sender);
+    Ok(Command::Stop) => {
+      let response = dispatch(Command::Stop, sender);
       let written = write_response(conn.get_mut(), &response);
-      if stop && response == Response::AppLoopStopped {
-        end_process_without_app();
+      if response == Response::AppLoopStopped {
+        crate::stop_without_app();
       }
       written
     }
+    Ok(command) => write_response(conn.get_mut(), &dispatch(command, sender)),
     Err(err) => write_response(conn.get_mut(), &Response::Error(format!("malformed command: {err}"))),
   }
 }
@@ -110,20 +109,4 @@ fn forward(sender: &relm4::Sender<AppMsg>, msg: AppMsg) -> Response {
     Ok(()) => Response::Ok,
     Err(_) => Response::AppLoopStopped,
   }
-}
-
-// The App that normally tears the bars down is gone, but the GTK main loop still runs the bar
-// windows. Destroying them on that loop sends ABM_REMOVE, so the reserved screen space is released
-// before the application quits.
-fn end_process_without_app() {
-  log::warn!("Stop requested while the app loop is stopped; ending the process");
-  crate::cleanup();
-  glib::MainContext::default().invoke(|| {
-    for window in gtk4::Window::list_toplevels() {
-      if let Ok(window) = window.downcast::<gtk4::Window>() {
-        window.destroy();
-      }
-    }
-    relm4::main_application().quit();
-  });
 }
