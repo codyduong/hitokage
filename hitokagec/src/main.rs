@@ -146,6 +146,8 @@ fn vlog(verbose: bool, message: String) {
   }
 }
 
+const APP_LOOP_STOPPED: &str = "the bar's app loop has stopped; see hitokagec log";
+
 fn request(socket: &str, command: IpcCommand, verbose: bool) -> Result<()> {
   vlog(
     verbose,
@@ -173,6 +175,11 @@ fn request(socket: &str, command: IpcCommand, verbose: bool) -> Result<()> {
     }
     Response::Error(message) => Err(anyhow!("hitokage reported an error: {message}")),
     Response::LogLine(_) => Err(anyhow!("unexpected log frame outside of `hitokagec log`")),
+    Response::AppLoopStopped if command == IpcCommand::Stop => {
+      eprintln!("{APP_LOOP_STOPPED}; ending the hitokage process instead");
+      Ok(())
+    }
+    Response::AppLoopStopped => Err(anyhow!(APP_LOOP_STOPPED)),
   }
 }
 
