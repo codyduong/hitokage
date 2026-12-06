@@ -17,6 +17,8 @@ pub(crate) fn start(
   KOMOREBI_CONNECTED.store(true, Ordering::SeqCst);
 
   Ok(std::thread::spawn(move || -> Result<()> {
+    // komorebi sends a notification on every event, so log only when readability changes
+    let mut notifications_readable = true;
     for client in listener.incoming() {
       match client {
         Ok(subscription) => {
@@ -41,8 +43,19 @@ pub(crate) fn start(
           }
 
           match serde_json::from_slice::<EventNotif>(&buffer) {
-            Ok(notification) => sender.input(AppMsg::Komorebi(notification)),
-            Err(err) => log::warn!("Ignoring a komorebi notification hitokage cannot read: {err}"),
+            Ok(notification) => {
+              if !notifications_readable {
+                log::info!("komorebi notifications are readable again");
+                notifications_readable = true;
+              }
+              sender.input(AppMsg::Komorebi(notification));
+            }
+            Err(err) => {
+              if notifications_readable {
+                log::warn!("Ignoring komorebi notifications hitokage cannot read: {err}");
+                notifications_readable = false;
+              }
+            }
           }
         }
         Err(error) => {

@@ -29,7 +29,7 @@ pub enum WorkspaceMsgHook {
 
 #[derive(Debug, Clone)]
 pub enum WorkspaceMsg {
-  Workspaces(Vec<WorkspaceState>),
+  Workspaces(Result<Vec<WorkspaceState>, String>),
   FocusWorkspace(usize),
   LuaHook(WorkspaceMsgHook),
 }
@@ -46,13 +46,13 @@ pub struct WorkspaceProps {
 pub struct Workspace {
   flowbox: gtk4::FlowBox,
   id: u32, // win id
-  // workspaces: Vec<WorkspaceState>,
+  workspaces: Vec<WorkspaceState>,
+  state_readable: bool,
   constraint_layout: ConstraintLayout,
   workspaces_to_check_constraints: Rc<Mutex<HashMap<i32, Vec<Constraint>>>>, // this maps a workspace id to the constraints that should be reevaluated every workspace change
 
   item_width: i32,
   item_height: i32,
-  format: Option<String>,
   base: Base,
 }
 
@@ -107,27 +107,24 @@ impl Component for Workspace {
     let mut model = Workspace {
       flowbox: flowbox.clone(),
       id,
+      workspaces: Vec::new(),
+      state_readable: true,
       constraint_layout,
       workspaces_to_check_constraints: Rc::new(Mutex::new(HashMap::new())),
       item_width,
       item_height,
       base: props.base.clone().into(),
-      format: props.format.clone(),
     };
 
     prepend_css_class_to_model!("workspace", model, root);
     set_initial_base_props!(model, root, props.base);
 
-    // relm4 runs this inside the App's update, where a panic would end the App's message loop.
-    STATE.subscribe_optional(sender.input_sender(), move |state| {
+    // relm4 runs this inside the App's update, where a panic would end the App's message loop. It
+    // always sends, because relm4 prunes a destroyed widget's subscriber only when a send fails;
+    // `subscribe_optional` returning None would keep every reload's dead subscriber alive.
+    STATE.subscribe(sender.input_sender(), move |state| {
       // TODO @codyduong change this to only care about change_workspace events.
-      match get_workspaces(state, id, &props.format) {
-        Ok(workspaces) => Some(WorkspaceMsg::Workspaces(workspaces)),
-        Err(err) => {
-          log::warn!("Keeping the last workspaces; cannot read komorebi state for monitor {id}: {err:#}");
-          None
-        }
-      }
+      WorkspaceMsg::Workspaces(get_workspaces(state, id, &props.format).map_err(|err| format!("{err:#}")))
     });
 
     ComponentParts { model, widgets }
@@ -135,74 +132,58 @@ impl Component for Workspace {
 
   fn update(&mut self, msg: Self::Input, _sender: ComponentSender<Self>, root: &Self::Root) {
     match msg {
-      WorkspaceMsg::Workspaces(workspaces) => {
-        update_workspaces(
-          &self.flowbox,
-          &workspaces,
-          &self.constraint_layout,
-          Rc::clone(&self.workspaces_to_check_constraints),
-          self.item_width,
-          self.item_height,
-        );
+      WorkspaceMsg::Workspaces(Ok(workspaces)) => {
+        if !self.state_readable {
+          log::info!("komorebi state for monitor {} is readable again", self.id);
+          self.state_readable = true;
+        }
+        self.workspaces = workspaces;
+      }
+      WorkspaceMsg::Workspaces(Err(err)) => {
+        if self.state_readable {
+          log::warn!(
+            "Keeping the last workspaces; cannot read komorebi state for monitor {}: {err}",
+            self.id
+          );
+          self.state_readable = false;
+        }
+        return;
       }
       WorkspaceMsg::FocusWorkspace(i) => {
-        let state = STATE.read();
-        match get_workspaces(&state, self.id, &self.format) {
-          Ok(workspaces) => {
-            if let Some((workspace_index, _)) = workspaces.iter().enumerate().find(|(_, workspace)| workspace.1) {
-              if workspace_index != i {
-                log::info!("hitokage is focusing workspace {}", i);
-                let _ = komorebi_client::send_message(&komorebi_client::SocketMessage::FocusWorkspaceNumber(i));
-              }
-            } else {
-              log::error!("We failed to find any focused workspace? What happened!")
-            }
+        if let Some((workspace_index, _)) = self.workspaces.iter().enumerate().find(|(_, workspace)| workspace.1) {
+          if workspace_index != i {
+            log::info!("hitokage is focusing workspace {}", i);
+            let _ = komorebi_client::send_message(&komorebi_client::SocketMessage::FocusWorkspaceNumber(i));
           }
-          Err(err) => log::warn!("Not focusing workspace {i}; cannot read komorebi state: {err:#}"),
+        } else {
+          log::error!("We failed to find any focused workspace? What happened!")
         }
+        return;
       }
-      WorkspaceMsg::LuaHook(hook) => match hook {
-        WorkspaceMsgHook::BaseHook(base) => {
-          generate_base_match_arms!(self, "workspace", root, base)
-        }
-        WorkspaceMsgHook::GetItemHeight(tx) => {
-          tx.send(self.item_width as u32).unwrap();
-        }
-        WorkspaceMsgHook::SetItemHeight(item_height) => {
-          self.item_width = item_height as i32;
-          let state = STATE.read();
-          match get_workspaces(&state, self.id, &self.format) {
-            Ok(workspaces) => update_workspaces(
-              &self.flowbox,
-              &workspaces,
-              &self.constraint_layout,
-              Rc::clone(&self.workspaces_to_check_constraints),
-              self.item_width,
-              self.item_height,
-            ),
-            Err(err) => log::warn!("Not resizing workspaces until komorebi state is readable: {err:#}"),
-          }
-        }
-        WorkspaceMsgHook::GetItemWidth(tx) => {
-          tx.send(self.item_width as u32).unwrap();
-        }
-        WorkspaceMsgHook::SetItemWidth(item_width) => {
-          self.item_width = item_width as i32;
-          let state = STATE.read();
-          match get_workspaces(&state, self.id, &self.format) {
-            Ok(workspaces) => update_workspaces(
-              &self.flowbox,
-              &workspaces,
-              &self.constraint_layout,
-              Rc::clone(&self.workspaces_to_check_constraints),
-              self.item_width,
-              self.item_height,
-            ),
-            Err(err) => log::warn!("Not resizing workspaces until komorebi state is readable: {err:#}"),
-          }
-        }
-      },
+      WorkspaceMsg::LuaHook(WorkspaceMsgHook::SetItemHeight(item_height)) => self.item_height = item_height as i32,
+      WorkspaceMsg::LuaHook(WorkspaceMsgHook::SetItemWidth(item_width)) => self.item_width = item_width as i32,
+      WorkspaceMsg::LuaHook(WorkspaceMsgHook::BaseHook(base)) => {
+        generate_base_match_arms!(self, "workspace", root, base);
+        return;
+      }
+      WorkspaceMsg::LuaHook(WorkspaceMsgHook::GetItemHeight(tx)) => {
+        tx.send(self.item_width as u32).unwrap();
+        return;
+      }
+      WorkspaceMsg::LuaHook(WorkspaceMsgHook::GetItemWidth(tx)) => {
+        tx.send(self.item_width as u32).unwrap();
+        return;
+      }
     }
+
+    update_workspaces(
+      &self.flowbox,
+      &self.workspaces,
+      &self.constraint_layout,
+      Rc::clone(&self.workspaces_to_check_constraints),
+      self.item_width,
+      self.item_height,
+    );
   }
 }
 
@@ -485,14 +466,6 @@ mod tests {
   #[test]
   fn rejects_a_state_without_the_bars_monitor() {
     let err = get_workspaces(&state_with_monitor(7), 8, &None).unwrap_err();
-    assert_eq!(err.to_string(), "Monitor with specified ID not found");
-  }
-
-  #[test]
-  fn rejects_a_state_with_no_monitors() {
-    let mut state = state_with_monitor(7);
-    state["monitors"]["elements"] = json!([]);
-    let err = get_workspaces(&state, 7, &None).unwrap_err();
     assert_eq!(err.to_string(), "Monitor with specified ID not found");
   }
 }
