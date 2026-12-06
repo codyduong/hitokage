@@ -551,6 +551,8 @@ fn main() {
 
   logbuf::init();
 
+  install_panic_hook();
+
   unsafe {
     SetProcessDpiAwareness(PROCESS_PER_MONITOR_DPI_AWARE).expect("Failed to set process DPI awareness");
   }
@@ -591,6 +593,18 @@ fn main() {
 
   // let _ = app.set_global_css_from_file(style_file_path);
   app.run::<App>(AppInit { lua, is_stopped });
+}
+
+// glib catches a panic in a component and keeps the process running without that component, so a
+// detached bar would otherwise lose the panic with its stderr. This hook only logs: exiting here
+// would turn the survivable Lua getter panic (#64) into a crash of the whole bar.
+fn install_panic_hook() {
+  let default_hook = std::panic::take_hook();
+  std::panic::set_hook(Box::new(move |info| {
+    let thread = std::thread::current();
+    log::error!("panic on thread '{}': {info}", thread.name().unwrap_or("<unnamed>"));
+    default_hook(info);
+  }));
 }
 
 fn cleanup() {
