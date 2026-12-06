@@ -131,6 +131,57 @@ Install from [nightly](https://github.com/codyduong/hitokage/releases/nightly) o
 
 ### Build/Compile From Source
 
+#### With mise (recommended)
+
+[mise](https://mise.jdx.dev) (2026.7.14 or newer) installs the pinned Rust toolchain, GTK4 and
+the dev tools, and points the build at its GTK for you. You still need the MSVC build tools
+(Visual Studio Build Tools, "Desktop development with C++").
+
+```sh
+git clone https://github.com/codyduong/hitokage
+cd hitokage
+mise trust
+mise install
+```
+
+Run cargo through `mise exec --`, or [activate mise](https://mise.jdx.dev/getting-started.html)
+in your shell and drop the prefix.
+
+Building
+
+```sh
+mise exec -- cargo run --release
+```
+
+Compiling
+
+`cargo install` builds in release and places the binaries in `~/.cargo/bin` (on your PATH).
+Install the bar and the `hitokagec` control CLI:
+
+```sh
+mise exec -- cargo install --path hitokage
+mise exec -- cargo install --path hitokagec
+```
+
+`cargo install` does not copy the GTK DLLs, and mise's GTK is not on your PATH outside mise.
+Copy them next to the installed `hitokage.exe` (PowerShell):
+
+```powershell
+Copy-Item "$(mise where http:gtk4)\bin\*.dll" "$env:USERPROFILE\.cargo\bin"
+```
+
+Developing
+
+```sh
+mise run setup                                 # install the git hooks and the docs dependencies
+mise exec -- cargo run --features development  # run against the in-repo examples/ configs
+```
+
+See [AGENTS.md](AGENTS.md) for the gates, the smoke test (`mise run smoke`) and the docs build
+(`mise run docs`).
+
+#### Without mise
+
 Requires gtk4 DLLs in your local machine, follow the instructions below:
 * https://gtk-rs.org/gtk4-rs/git/book/installation_windows.html
   + In particular I prefer using gvsbuild 
