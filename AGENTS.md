@@ -74,29 +74,10 @@ Anything touching `hitokage`, `hitokage-core` or `hitokage-lua` needs the GTK to
 
 ### Verifying a change on the real bar
 
-Run the smoke test. It builds, then drives a real bar through `hitokagec` (start, `status`,
-`reload` N times, `status`, `stop`) against each example and fails on a dead instance, a panic
-in the bar's stderr, or `panic`/`fatal` in `hitokagec log`:
-
-```sh
-mise run smoke               # 3 reloads, examples/minimal and examples/testbench
-mise run smoke 5 minimal     # [reloads] [example...]
-```
-
-Without mise, build with `cargo build -p hitokage -p hitokagec` and run
-`bash scripts/smoke.sh` from Git Bash. The bar's output for each example is kept in
-`target/smoke/<example>.log`.
-
-The smoke bar runs as instance `smoke` (`HITOKAGE_INSTANCE`, see "Environment variables"), so
-it never reaches your daily bar's control pipe or its komorebi events. The screen, the reserved
-work area and komorebi are still shared by every bar on the machine, so the script first takes
-the machine's single test slot, `%LOCALAPPDATA%\hitokage\test-slot.lock`. A second run does not
-wait: it exits with an error naming the PID that holds the slot. A slot whose PID is dead, or that
-has had no PID file for 60 seconds, is reclaimed. The script runs only in Git Bash or MSYS2 bash:
-it reads its Windows PID from `/proc/$$/winpid` and checks the holder's with `tasklist`.
-
-To drive a bar by hand, pick your own instance name and keep the same variable for every
-`hitokagec` call. This does not take the test slot (PowerShell):
+Build with `cargo build -p hitokage -p hitokagec`, then drive the bar by hand. Pick your own
+instance name (`HITOKAGE_INSTANCE`, see "Environment variables") and keep the same variable for
+every `hitokagec` call, so your test bar never reaches your daily bar's control pipe or its
+komorebi events (PowerShell):
 
 ```powershell
 $env:HITOKAGE_INSTANCE = "dev"
@@ -231,8 +212,8 @@ is installed. It is optional for contributors; commits without it simply carry n
   agent's build.
 - Dependency bumps happen on one branch at a time. Resolve `Cargo.lock` conflicts by taking the
   base version and re-running `cargo update -p <crate>`; never hand-merge it.
-- Live tests on the real bar are one at a time per machine: `scripts/smoke.sh` takes the test
-  slot (see "Verifying a change"). Drive a bar by hand only under your own `HITOKAGE_INSTANCE`.
+- Live tests on the real bar are one at a time per machine: every bar shares the screen, the
+  reserved work area and komorebi. Drive a bar only under your own `HITOKAGE_INSTANCE`.
 
 ## Known TODOs
 
