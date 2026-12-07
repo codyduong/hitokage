@@ -224,6 +224,44 @@ is installed. It is optional for contributors; commits without it simply carry n
   must not implement them; reviewing or giving hints is fine.
 - Rationale goes in commit messages, PR descriptions and issues. Do not add decision logs.
 
+### Defects: record the root cause
+
+Every bug that reached `master` gets a short root-cause analysis, whoever finds it. Put it in
+the bug's issue and in the fix's PR body. Scale the depth to the bug: an obvious one takes a
+line per field, a regression or a repeat gets a real trace. Over time these show where defects
+come from and which checks are missing, including whether agent-written code is a growing
+source.
+
+```markdown
+**Root cause**
+- Introduced: <sha> (#<PR>), <YYYY-MM-DD>, <human | Tool:model | unknown>
+- When: <latent | regression | fix-induced>
+- How: <copy-paste | unchecked input | logic | missing case | API misuse | dependency | other: …>
+- Escaped because: <the check that would have caught it, and why it did not>
+```
+
+- **Introduced.** Find the commit with `git log -L <start>,<end>:<file>`, `git blame -w -C -C`
+  (`-C` follows code copied from other lines) or `git log -S`. Blame shows the last touch, so
+  step past renames, refactors and formatting to the commit that introduced the behavior. Take
+  the author from the commit's `Generated-by` or `Assisted-by` trailer (see Attribution). A commit
+  without a trailer is `human`. The earlier agent work that landed in #67 carries
+  `Claude Code:unknown`.
+- **When.** `latent`: wrong since the feature landed. `regression`: a later change broke working
+  code. `fix-induced`: a bug fix broke it.
+- **How.** `unchecked input` is an `unwrap`, `expect` or `panic!` on data from outside the
+  process: komorebi, Win32, the user's Lua or CSS.
+- **Escaped because.** Name the missing check (a unit test, a type, a clippy lint, review),
+  not only the person.
+- Write `unknown` rather than guess. When the same `How` keeps coming back, propose a
+  deterministic check (a lint, a test) rather than a reminder in this file.
+
+Example (#119): `GetItemHeight` sends `item_width`.
+
+- Introduced: 45bc263, 2024-07-17, human.
+- When: latent.
+- How: probably copy-paste. The `GetItemWidth` arm, added in the same commit, has the same body.
+- Escaped because: nothing tests the Lua getters.
+
 ### Working in parallel
 
 - One git worktree per agent, each with its own `target/`. Never share `CARGO_TARGET_DIR`:
