@@ -177,7 +177,7 @@ mise run setup                                 # install the git hooks and the d
 mise exec -- cargo run --features development  # run against the in-repo examples/ configs
 ```
 
-See [AGENTS.md](AGENTS.md) for the gates, the smoke test (`mise run smoke`) and the docs build
+See [AGENTS.md](AGENTS.md) for the gates, testing on the real bar and the docs build
 (`mise run docs`).
 
 #### Without mise
