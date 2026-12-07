@@ -27,6 +27,9 @@ pub enum Response {
   Status(Status),
   Error(String),
   LogLine(String),
+  /// The control socket still answers but the bar's app loop no longer takes messages. For `stop`,
+  /// the bar ends its process instead.
+  AppLoopStopped,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

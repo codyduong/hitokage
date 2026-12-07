@@ -29,7 +29,7 @@ pub enum WorkspaceMsgHook {
 
 #[derive(Debug, Clone)]
 pub enum WorkspaceMsg {
-  Workspaces(Vec<WorkspaceState>),
+  Workspaces(Result<Vec<WorkspaceState>, String>),
   FocusWorkspace(usize),
   LuaHook(WorkspaceMsgHook),
 }
@@ -46,13 +46,13 @@ pub struct WorkspaceProps {
 pub struct Workspace {
   flowbox: gtk4::FlowBox,
   id: u32, // win id
-  // workspaces: Vec<WorkspaceState>,
+  workspaces: Vec<WorkspaceState>,
+  state_readable: bool,
   constraint_layout: ConstraintLayout,
   workspaces_to_check_constraints: Rc<Mutex<HashMap<i32, Vec<Constraint>>>>, // this maps a workspace id to the constraints that should be reevaluated every workspace change
 
   item_width: i32,
   item_height: i32,
-  format: Option<String>,
   base: Base,
 }
 
@@ -107,25 +107,24 @@ impl Component for Workspace {
     let mut model = Workspace {
       flowbox: flowbox.clone(),
       id,
+      workspaces: Vec::new(),
+      state_readable: true,
       constraint_layout,
       workspaces_to_check_constraints: Rc::new(Mutex::new(HashMap::new())),
       item_width,
       item_height,
       base: props.base.clone().into(),
-      format: props.format.clone(),
     };
 
     prepend_css_class_to_model!("workspace", model, root);
     set_initial_base_props!(model, root, props.base);
 
+    // relm4 runs this inside the App's update, where a panic would end the App's message loop. It
+    // always sends, because relm4 prunes a destroyed widget's subscriber only when a send fails;
+    // `subscribe_optional` returning None would keep every reload's dead subscriber alive.
     STATE.subscribe(sender.input_sender(), move |state| {
-      // we only care about the most recent state
-
       // TODO @codyduong change this to only care about change_workspace events.
-
-      let workspaces = get_workspaces(&state.clone(), id, &props.format);
-
-      WorkspaceMsg::Workspaces(workspaces.unwrap())
+      WorkspaceMsg::Workspaces(get_workspaces(state, id, &props.format).map_err(|err| format!("{err:#}")))
     });
 
     ComponentParts { model, widgets }
@@ -133,24 +132,25 @@ impl Component for Workspace {
 
   fn update(&mut self, msg: Self::Input, _sender: ComponentSender<Self>, root: &Self::Root) {
     match msg {
-      WorkspaceMsg::Workspaces(workspaces) => {
-        update_workspaces(
-          &self.flowbox,
-          &workspaces,
-          &self.constraint_layout,
-          Rc::clone(&self.workspaces_to_check_constraints),
-          self.item_width,
-          self.item_height,
-        );
+      WorkspaceMsg::Workspaces(Ok(workspaces)) => {
+        if !self.state_readable {
+          log::info!("komorebi state for monitor {} is readable again", self.id);
+          self.state_readable = true;
+        }
+        self.workspaces = workspaces;
+      }
+      WorkspaceMsg::Workspaces(Err(err)) => {
+        if self.state_readable {
+          log::warn!(
+            "Keeping the last workspaces; cannot read komorebi state for monitor {}: {err}",
+            self.id
+          );
+          self.state_readable = false;
+        }
+        return;
       }
       WorkspaceMsg::FocusWorkspace(i) => {
-        let state = STATE.read();
-        if let Some((workspace_index, _)) = get_workspaces(&state, self.id, &self.format)
-          .unwrap()
-          .iter()
-          .enumerate()
-          .find(|(_, workspace)| workspace.1)
-        {
+        if let Some((workspace_index, _)) = self.workspaces.iter().enumerate().find(|(_, workspace)| workspace.1) {
           if workspace_index != i {
             log::info!("hitokage is focusing workspace {}", i);
             let _ = komorebi_client::send_message(&komorebi_client::SocketMessage::FocusWorkspaceNumber(i));
@@ -158,45 +158,32 @@ impl Component for Workspace {
         } else {
           log::error!("We failed to find any focused workspace? What happened!")
         }
+        return;
       }
-      WorkspaceMsg::LuaHook(hook) => match hook {
-        WorkspaceMsgHook::BaseHook(base) => {
-          generate_base_match_arms!(self, "workspace", root, base)
-        }
-        WorkspaceMsgHook::GetItemHeight(tx) => {
-          tx.send(self.item_width as u32).unwrap();
-        }
-        WorkspaceMsgHook::SetItemHeight(item_height) => {
-          self.item_width = item_height as i32;
-          let state = STATE.read();
-          let workspaces = get_workspaces(&state.clone(), self.id, &self.format).unwrap();
-          update_workspaces(
-            &self.flowbox,
-            &workspaces,
-            &self.constraint_layout,
-            Rc::clone(&self.workspaces_to_check_constraints),
-            self.item_width,
-            self.item_height,
-          );
-        }
-        WorkspaceMsgHook::GetItemWidth(tx) => {
-          tx.send(self.item_width as u32).unwrap();
-        }
-        WorkspaceMsgHook::SetItemWidth(item_width) => {
-          self.item_width = item_width as i32;
-          let state = STATE.read();
-          let workspaces = get_workspaces(&state.clone(), self.id, &self.format).unwrap();
-          update_workspaces(
-            &self.flowbox,
-            &workspaces,
-            &self.constraint_layout,
-            Rc::clone(&self.workspaces_to_check_constraints),
-            self.item_width,
-            self.item_height,
-          );
-        }
-      },
+      WorkspaceMsg::LuaHook(WorkspaceMsgHook::SetItemHeight(item_height)) => self.item_height = item_height as i32,
+      WorkspaceMsg::LuaHook(WorkspaceMsgHook::SetItemWidth(item_width)) => self.item_width = item_width as i32,
+      WorkspaceMsg::LuaHook(WorkspaceMsgHook::BaseHook(base)) => {
+        generate_base_match_arms!(self, "workspace", root, base);
+        return;
+      }
+      WorkspaceMsg::LuaHook(WorkspaceMsgHook::GetItemHeight(tx)) => {
+        tx.send(self.item_width as u32).unwrap();
+        return;
+      }
+      WorkspaceMsg::LuaHook(WorkspaceMsgHook::GetItemWidth(tx)) => {
+        tx.send(self.item_width as u32).unwrap();
+        return;
+      }
     }
+
+    update_workspaces(
+      &self.flowbox,
+      &self.workspaces,
+      &self.constraint_layout,
+      Rc::clone(&self.workspaces_to_check_constraints),
+      self.item_width,
+      self.item_height,
+    );
   }
 }
 
@@ -298,52 +285,46 @@ fn update_workspaces(
   let mut i = 0;
   loop {
     match flowbox.child_at_index(i as i32) {
-      Some(child) => {
-        match workspaces.get(i) {
-          Some(workspace) => match workspace {
-            (name, true, _) => {
-              child
-                .first_child()
-                .unwrap()
-                .downcast::<gtk4::Label>()
-                .unwrap()
-                .set_label(&name.clone().unwrap_or((i + 1).to_string()));
-              child.set_visible(true);
-              flowbox.select_child(&child);
-            }
-            (name, false, is_visible) => {
-              child
-                .first_child()
-                .unwrap()
-                .downcast::<gtk4::Label>()
-                .unwrap()
-                .set_label(&name.clone().unwrap_or((i + 1).to_string()));
-              child.set_visible(*is_visible);
-              flowbox.unselect_child(&child);
-            }
-          },
-          None => flowbox.remove(&child),
-        };
-      }
+      Some(child) => match workspaces.get(i) {
+        Some((name, is_focused, is_visible)) => {
+          match child.first_child().and_downcast::<gtk4::Label>() {
+            Some(label) => label.set_label(&name.clone().unwrap_or((i + 1).to_string())),
+            None => log::warn!("Workspace {} has no label to rename", i + 1),
+          }
+          child.set_visible(*is_focused || *is_visible);
+          if *is_focused {
+            flowbox.select_child(&child);
+          } else {
+            flowbox.unselect_child(&child);
+          }
+        }
+        None => flowbox.remove(&child),
+      },
       None => match workspaces.get(i) {
         Some((name, is_focused, _)) => {
           let label = gtk::Label::new(Some(&name.clone().unwrap_or((i + 1).to_string())));
           label.set_hexpand(false);
           label.set_vexpand(false);
           flowbox.append(&label);
-          let child = &flowbox.child_at_index(i as i32).unwrap();
-          if *is_focused {
-            flowbox.select_child(child);
+          match flowbox.child_at_index(i as i32) {
+            Some(child) => {
+              if *is_focused {
+                flowbox.select_child(&child);
+              }
+              child.set_size_request(width, height);
+              child.add_css_class("workspacechild");
+            }
+            None => log::warn!("Workspace {} was appended but the flowbox has no child for it", i + 1),
           }
-          child.set_size_request(width, height);
-          child.add_css_class("workspacechild");
         }
         None => break,
       },
     }
 
     if let Some(child) = flowbox.child_at_index(i as i32) {
-      let mut workspaces_to_check_constraints = workspaces_to_check_constraints_guard.lock().unwrap();
+      let mut workspaces_to_check_constraints = workspaces_to_check_constraints_guard
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
 
       if let Some(constraints) = workspaces_to_check_constraints.get_mut(&(i as i32)) {
         for constraint in constraints.drain(..) {
@@ -445,4 +426,46 @@ fn find_first_visible_previous_sibling(child: &gtk4::Widget) -> Option<gtk4::Wid
     prev_sibling = sibling.prev_sibling();
   }
   None
+}
+
+#[cfg(test)]
+mod tests {
+  use super::get_workspaces;
+  use serde_json::json;
+
+  fn state_with_monitor(monitor_id: u32) -> serde_json::Value {
+    json!({
+      "monitors": {
+        "elements": [{
+          "id": monitor_id,
+          "workspaces": {
+            "focused": 1,
+            "elements": [
+              { "name": "one", "containers": { "elements": [] }, "floating_windows": [] },
+              { "name": "two", "containers": { "elements": [] }, "floating_windows": [] }
+            ]
+          }
+        }],
+        "focused": 0
+      }
+    })
+  }
+
+  #[test]
+  fn reads_the_workspaces_of_the_bars_monitor() {
+    let workspaces = get_workspaces(&state_with_monitor(7), 7, &None).unwrap();
+    assert_eq!(
+      workspaces,
+      vec![
+        (Some("one".to_string()), false, false),
+        (Some("two".to_string()), true, true)
+      ]
+    );
+  }
+
+  #[test]
+  fn rejects_a_state_without_the_bars_monitor() {
+    let err = get_workspaces(&state_with_monitor(7), 8, &None).unwrap_err();
+    assert_eq!(err.to_string(), "Monitor with specified ID not found");
+  }
 }

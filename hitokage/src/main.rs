@@ -457,9 +457,13 @@ impl Component for App {
         log::debug!("Requested lua in component");
         let mut deque = LUA_ACTION_REQUESTS.write();
         if deque.len() == deque.capacity() {
-          panic!("Our requests filled!")
+          log::warn!(
+            "Dropping a Lua action request: all {} queued requests are pending",
+            deque.len()
+          );
+        } else {
+          deque.push_back(LuaActionRequest { id, args, f: Some(f) });
         }
-        deque.push_back(LuaActionRequest { id, args, f: Some(f) });
       }
       AppMsg::DestroyActual => {
         self
@@ -514,12 +518,7 @@ impl Component for App {
       }
       AppMsg::ControlStop => {
         log::info!("Received stop from hitokagec");
-        // destroy bars first so SHAppBarMessage space is released before exit
-        for bar in self.bars.drain(..) {
-          bar.widget().destroy();
-          drop(bar);
-        }
-        relm4::main_application().quit();
+        destroy_bars_and_quit();
       }
       AppMsg::NoOp => {}
     }
@@ -550,6 +549,8 @@ fn main() {
   });
 
   logbuf::init();
+
+  install_panic_hook();
 
   unsafe {
     SetProcessDpiAwareness(PROCESS_PER_MONITOR_DPI_AWARE).expect("Failed to set process DPI awareness");
@@ -593,9 +594,44 @@ fn main() {
   app.run::<App>(AppInit { lua, is_stopped });
 }
 
+// glib catches a panic in a component and keeps the process running without that component, so a
+// detached bar would otherwise lose the panic with its stderr. This hook only logs: exiting here
+// would turn the survivable Lua getter panic (#64) into a crash of the whole bar.
+fn install_panic_hook() {
+  let default_hook = std::panic::take_hook();
+  std::panic::set_hook(Box::new(move |info| {
+    let thread = std::thread::current();
+    log::error!("panic on thread '{}': {info}", thread.name().unwrap_or("<unnamed>"));
+    default_hook(info);
+  }));
+}
+
 fn cleanup() {
   // komorebi is optional; if it is not running there is no subscription to remove
   if let Err(err) = socket::shutdown() {
     log::warn!("Failed to shutdown komorebi socket: {err}");
   }
+}
+
+// Runs on the GTK main loop. Destroying the bar windows sends ABM_REMOVE, so the reserved screen
+// space is released before the application quits.
+fn destroy_bars_and_quit() {
+  for window in gtk::Window::list_toplevels() {
+    if let Ok(window) = window.downcast::<gtk::Window>() {
+      window.destroy();
+    }
+  }
+  relm4::main_application().quit();
+}
+
+// For `stop` once the App's message loop has died: the App's shutdown, which normally calls
+// cleanup(), will not run. If the GTK main loop is wedged too and never quits, end the process
+// before `hitokagec restart` (which waits 1500 ms) starts a new bar beside this one.
+pub(crate) fn stop_without_app() -> ! {
+  log::warn!("Stop requested while the app loop is stopped; ending the process");
+  cleanup();
+  glib::MainContext::default().invoke(destroy_bars_and_quit);
+  thread::sleep(Duration::from_millis(1000));
+  log::error!("The GTK main loop did not quit within 1000 ms; exiting");
+  std::process::exit(1);
 }

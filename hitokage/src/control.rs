@@ -40,6 +40,14 @@ fn handle(stream: Stream, sender: &relm4::Sender<AppMsg>) -> Result<()> {
 
   match serde_json::from_str::<Command>(line.trim()) {
     Ok(Command::Log { follow }) => stream_log(conn, follow),
+    Ok(Command::Stop) => {
+      let response = dispatch(Command::Stop, sender);
+      let written = write_response(conn.get_mut(), &response);
+      if response == Response::AppLoopStopped {
+        crate::stop_without_app();
+      }
+      written
+    }
     Ok(command) => write_response(conn.get_mut(), &dispatch(command, sender)),
     Err(err) => write_response(conn.get_mut(), &Response::Error(format!("malformed command: {err}"))),
   }
@@ -86,7 +94,7 @@ fn dispatch(command: Command, sender: &relm4::Sender<AppMsg>) -> Response {
     Command::Status => {
       let (tx, rx) = relm4::tokio::sync::oneshot::channel();
       if sender.send(AppMsg::ControlStatus(tx)).is_err() {
-        return Response::Error("hitokage is shutting down".into());
+        return Response::AppLoopStopped;
       }
       match rx.blocking_recv() {
         Ok(status) => Response::Status(status),
@@ -99,6 +107,6 @@ fn dispatch(command: Command, sender: &relm4::Sender<AppMsg>) -> Response {
 fn forward(sender: &relm4::Sender<AppMsg>, msg: AppMsg) -> Response {
   match sender.send(msg) {
     Ok(()) => Response::Ok,
-    Err(_) => Response::Error("hitokage is shutting down".into()),
+    Err(_) => Response::AppLoopStopped,
   }
 }
